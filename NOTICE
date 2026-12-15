@@ -1,0 +1,18 @@
+drawlet-contracts
+Copyright (c) 2026 Drawlet. All rights reserved.
+
+This repository is private and is not licensed for use, copying, modification or distribution.
+It stays that way at least until the contracts have been audited; a licence will be chosen
+before any part of it is published. Source files carry "SPDX-License-Identifier: UNLICENSED"
+for that reason.
+
+Third-party Solidity libraries fetched into lib/ by install-libs.sh are not part of this
+repository and keep their own licences:
+- forge-std (MIT OR Apache-2.0)
+- OpenZeppelin Contracts (MIT)
+- Safe Smart Account (LGPL-3.0-only)
+- MetaMask Delegation Framework (MIT AND Apache-2.0)
+- Uniswap Permit2 (MIT)
+
+The Safe contracts are used unmodified, deployed in tests from lib/. Our module talks to a Safe
+only through its external interface (src/interfaces/ISafe.sol).
