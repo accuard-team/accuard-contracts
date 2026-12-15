@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # Solidity libraries are pinned in install-libs.sh (not git submodules), so only the CI actions
+  # are watched here.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

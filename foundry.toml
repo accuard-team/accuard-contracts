@@ -1,0 +1,53 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+script = "script"
+# Each file picks its compiler from its pragma. Our module code pins 0.8.28; the ERC-7710
+# enforcers pin 0.8.23 because MetaMask's delegation framework does; the test-only Permit2
+# deployment pins 0.8.17 because Permit2 does. One global solc_version cannot build all three.
+auto_detect_solc = true
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+# Third-party sources live in lib/ (not committed). Run ./install-libs.sh to fetch them.
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+  "@safe-global/safe-smart-account/=lib/safe-smart-account/contracts/",
+  "@metamask/delegation-framework/=lib/delegation-framework/src/",
+  # Needed by the delegation framework's own sources (CaveatEnforcer -> ModeLib, Types).
+  "@erc7579/=lib/delegation-framework/lib/erc7579-implementation/src/",
+  "@account-abstraction/=lib/delegation-framework/lib/account-abstraction/contracts/",
+  "permit2/=lib/permit2/",
+  "solmate/=lib/permit2/lib/solmate/",
+]
+# Permit2 (deployed in tests only) needs via-IR, as in its own repository. Only its files use it.
+additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
+compilation_restrictions = [
+  { paths = "lib/permit2/**", via_ir = true },
+  { paths = "test/utils/Permit2Artifact.sol", via_ir = true },
+]
+# Library warnings are not ours to fix; our own code must build without any.
+ignored_warnings_from = ["lib"]
+offline = false
+
+[lint]
+# Lints switched off for the whole project, and why:
+# - block-timestamp: delays, deadlines, the rolling window and the heartbeat are all time rules by
+#   design. A sequencer can shift a timestamp by seconds, which is small next to hours-long delays.
+# - require-revert-in-loop: the only loops that revert are setup loops, where one bad entry must
+#   fail the whole setup.
+exclude_lints = ["block-timestamp", "require-revert-in-loop"]
+
+[fuzz]
+runs = 512
+
+[invariant]
+runs = 128
+depth = 64
+fail_on_revert = false
+
+[fmt]
+line_length = 120

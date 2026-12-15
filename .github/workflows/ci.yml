@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Every action is pinned to a full commit SHA (tag in the comment), so a moved tag cannot
+      # change what runs here. Dependabot proposes updates.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.8.3
+
+      - name: Cache Solidity libraries
+        id: libs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: lib
+          key: solidity-libs-${{ hashFiles('install-libs.sh') }}
+
+      - name: Fetch Solidity libraries
+        if: steps.libs.outputs.cache-hit != 'true'
+        run: ./install-libs.sh
+
+      - name: Format
+        run: forge fmt --check
+
+      - name: Build
+        run: forge build
+
+      # The Robinhood testnet fork test skips itself unless ACCUARD_FORK_TEST=1, which CI does not set.
+      - name: Test
+        run: forge test
