@@ -6,9 +6,9 @@ import {CaveatEnforcer} from "@metamask/delegation-framework/enforcers/CaveatEnf
 import {ModeCode} from "@metamask/delegation-framework/utils/Types.sol";
 import {ExecutionLib} from "@erc7579/lib/ExecutionLib.sol";
 
-/// @title DrawletCosignEnforcer
+/// @title AccuardCosignEnforcer
 /// @notice ERC-7710 caveat enforcer: an execution whose amount is above the threshold in the terms needs the
-///         Drawlet firewall's EIP-712 co-signature in the caveat args.
+///         Accuard firewall's EIP-712 co-signature in the caveat args.
 ///
 ///         Amount of an execution: its native value, or for ERC-20 `transfer`, `approve`,
 ///         `increaseAllowance` and `transferFrom` calldata, the larger of the value and the token amount.
@@ -21,9 +21,9 @@ import {ExecutionLib} from "@erc7579/lib/ExecutionLib.sol";
 ///      Args:  abi.encode(uint256 deadline, bytes32 salt, bytes signature).
 ///      Each co-signature works once per DelegationManager (state keyed by msg.sender, as MetaMask's
 ///      enforcers do), so it cannot be replayed, and nobody else can burn it by calling this hook directly.
-///      Single call type, default execution type only. ECDSA only in v0.1; see DrawletModule for the
+///      Single call type, default execution type only. ECDSA only in v0.1; see AccuardModule for the
 ///      hybrid post-quantum path.
-contract DrawletCosignEnforcer is CaveatEnforcer {
+contract AccuardCosignEnforcer is CaveatEnforcer {
     using ExecutionLib for bytes;
 
     bytes32 public constant COSIGN_TYPEHASH = keccak256(
@@ -102,7 +102,7 @@ contract DrawletCosignEnforcer is CaveatEnforcer {
     function domainSeparator() public view returns (bytes32) {
         return keccak256(
             abi.encode(
-                DOMAIN_TYPEHASH, keccak256("DrawletCosignEnforcer"), keccak256("1"), block.chainid, address(this)
+                DOMAIN_TYPEHASH, keccak256("AccuardCosignEnforcer"), keccak256("1"), block.chainid, address(this)
             )
         );
     }

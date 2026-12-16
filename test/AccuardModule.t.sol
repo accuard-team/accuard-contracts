@@ -2,13 +2,13 @@
 pragma solidity 0.8.28;
 
 import {Base} from "./utils/Base.t.sol";
-import {DrawletModule} from "../src/DrawletModule.sol";
+import {AccuardModule} from "../src/AccuardModule.sol";
 import {MockRouter, FalseToken} from "./mocks/Mocks.sol";
 import {IAllowanceTransfer} from "permit2/src/interfaces/IAllowanceTransfer.sol";
 import {Enum} from "@safe-global/safe-smart-account/libraries/Enum.sol";
 
 /// @notice Every spending rule, both ways, plus the attack cases.
-contract DrawletModuleTest is Base {
+contract AccuardModuleTest is Base {
     // ------------------------------------------------------------------ native
 
     function test_native_transferToAllowlisted() public {
@@ -20,7 +20,7 @@ contract DrawletModuleTest is Base {
     }
 
     function test_native_overMaxPerTx_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.MaxPerTxExceeded.selector, address(0), 1.1 ether, 1 ether));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.MaxPerTxExceeded.selector, address(0), 1.1 ether, 1 ether));
         exec(alice, 1.1 ether, "");
     }
 
@@ -29,20 +29,20 @@ contract DrawletModuleTest is Base {
         execCosigned(alice, 1 ether, "");
         execCosigned(alice, 1 ether, "");
         vm.expectRevert(
-            abi.encodeWithSelector(DrawletModule.DailyCapExceeded.selector, address(0), 3 ether, 0.1 ether, 3 ether)
+            abi.encodeWithSelector(AccuardModule.DailyCapExceeded.selector, address(0), 3 ether, 0.1 ether, 3 ether)
         );
         exec(alice, 0.1 ether, "");
     }
 
     function test_native_notConfigured_reverts() public {
-        DrawletModule.TokenPolicy memory zero;
-        asSafe(abi.encodeCall(DrawletModule.setTokenPolicy, (address(0), zero)));
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.TokenNotConfigured.selector, address(0)));
+        AccuardModule.TokenPolicy memory zero;
+        asSafe(abi.encodeCall(AccuardModule.setTokenPolicy, (address(0), zero)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.TokenNotConfigured.selector, address(0)));
         exec(alice, 0.1 ether, "");
     }
 
     function test_emptyCall_reverts() public {
-        vm.expectRevert(DrawletModule.EmptyCall.selector);
+        vm.expectRevert(AccuardModule.EmptyCall.selector);
         exec(alice, 0, "");
     }
 
@@ -55,37 +55,37 @@ contract DrawletModuleTest is Base {
     }
 
     function test_erc20_overMaxPerTx_reverts() public {
-        vm.expectPartialRevert(DrawletModule.MaxPerTxExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.MaxPerTxExceeded.selector);
         exec(address(usdc), 0, transferData(alice, 1_001e6));
     }
 
     function test_erc20_unconfiguredToken_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.TokenNotConfigured.selector, address(weth)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.TokenNotConfigured.selector, address(weth)));
         exec(address(weth), 0, transferData(alice, 1));
     }
 
     function test_erc20_withValue_reverts() public {
-        vm.expectRevert(DrawletModule.ValueWithTokenCall.selector);
+        vm.expectRevert(AccuardModule.ValueWithTokenCall.selector);
         exec(address(usdc), 1, transferData(alice, 1));
     }
 
     function test_erc20_tokenReturningFalse_reverts() public {
         FalseToken ft = new FalseToken();
-        loosen(abi.encodeCall(DrawletModule.setTokenPolicy, (address(ft), usdcPolicy())));
-        vm.expectRevert(DrawletModule.TokenCallReturnedFalse.selector);
+        loosen(abi.encodeCall(AccuardModule.setTokenPolicy, (address(ft), usdcPolicy())));
+        vm.expectRevert(AccuardModule.TokenCallReturnedFalse.selector);
         exec(address(ft), 0, transferData(alice, 1));
     }
 
     function test_transferToZero_reverts() public {
-        vm.expectRevert(DrawletModule.ZeroRecipient.selector);
+        vm.expectRevert(AccuardModule.ZeroRecipient.selector);
         exec(address(usdc), 0, transferData(address(0), 1));
     }
 
     // ------------------------------------------------------------------ recipients
 
     function test_unlistedRecipient_strictMode_reverts() public {
-        asSafe(abi.encodeCall(DrawletModule.setAllowUnlistedRecipients, (false)));
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.RecipientNotAllowlisted.selector, bob));
+        asSafe(abi.encodeCall(AccuardModule.setAllowUnlistedRecipients, (false)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.RecipientNotAllowlisted.selector, bob));
         exec(address(usdc), 0, transferData(bob, 1e6));
     }
 
@@ -116,7 +116,7 @@ contract DrawletModuleTest is Base {
             address fresh = address(uint160(0x1000 + i));
             exec(address(usdc), 0, transferData(fresh, 100e6));
         }
-        vm.expectPartialRevert(DrawletModule.DailyCapExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.DailyCapExceeded.selector);
         exec(address(usdc), 0, transferData(address(0x9999), 100e6));
         assertEq(module.spentInWindow(address(usdc)), 3_000e6);
     }
@@ -131,17 +131,17 @@ contract DrawletModuleTest is Base {
 
     /// Attack: unlimited approval (type(uint256).max).
     function test_attack_unlimitedApprove_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.UnlimitedApproval.selector, type(uint256).max));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.UnlimitedApproval.selector, type(uint256).max));
         exec(address(usdc), 0, approveData(address(router), type(uint256).max));
     }
 
     function test_approve_atTwoTo128_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.UnlimitedApproval.selector, uint256(2 ** 128)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.UnlimitedApproval.selector, uint256(2 ** 128)));
         exec(address(usdc), 0, approveData(address(router), 2 ** 128));
     }
 
     function test_approve_unlistedSpender_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.SpenderNotAllowlisted.selector, attacker));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.SpenderNotAllowlisted.selector, attacker));
         exec(address(usdc), 0, approveData(attacker, 1e6));
     }
 
@@ -155,10 +155,10 @@ contract DrawletModuleTest is Base {
         assertEq(usdc.allowance(address(safe), address(router)), 200e6);
         assertEq(module.spentInWindow(address(usdc)), 200e6);
 
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.SpenderNotAllowlisted.selector, attacker));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.SpenderNotAllowlisted.selector, attacker));
         exec(address(usdc), 0, abi.encodeWithSignature("increaseAllowance(address,uint256)", attacker, 1));
 
-        vm.expectPartialRevert(DrawletModule.UnlimitedApproval.selector);
+        vm.expectPartialRevert(AccuardModule.UnlimitedApproval.selector);
         exec(address(usdc), 0, abi.encodeWithSignature("increaseAllowance(address,uint256)", address(router), 2 ** 255));
     }
 
@@ -174,7 +174,7 @@ contract DrawletModuleTest is Base {
         vm.prank(firewall);
         module.heartbeat();
         vm.expectRevert(
-            abi.encodeWithSelector(DrawletModule.MaxPerTxExceeded.selector, address(usdc), 1_200e6, 1_000e6)
+            abi.encodeWithSelector(AccuardModule.MaxPerTxExceeded.selector, address(usdc), 1_200e6, 1_000e6)
         );
         exec(address(usdc), 0, inc);
     }
@@ -190,15 +190,15 @@ contract DrawletModuleTest is Base {
     /// Attack: setApprovalForAll is refused on any target, whatever the policy says.
     function test_attack_setApprovalForAll_reverts() public {
         bytes memory data = abi.encodeWithSignature("setApprovalForAll(address,bool)", address(router), true);
-        vm.expectRevert(DrawletModule.ApprovalForAllBlocked.selector);
+        vm.expectRevert(AccuardModule.ApprovalForAllBlocked.selector);
         exec(address(usdc), 0, data);
-        vm.expectRevert(DrawletModule.ApprovalForAllBlocked.selector);
+        vm.expectRevert(AccuardModule.ApprovalForAllBlocked.selector);
         exec(address(router), 0, data);
     }
 
     function test_setApprovalForAll_cannotBePermitted() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.ReservedSelector.selector, bytes4(0xa22cb465)));
-        asSafe(abi.encodeCall(DrawletModule.setCallPermission, (address(router), bytes4(0xa22cb465), 0)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.ReservedSelector.selector, bytes4(0xa22cb465)));
+        asSafe(abi.encodeCall(AccuardModule.setCallPermission, (address(router), bytes4(0xa22cb465), 0)));
     }
 
     // ------------------------------------------------------------------ transferFrom
@@ -210,8 +210,8 @@ contract DrawletModuleTest is Base {
         uint256 id = execCosigned(address(usdc), 0, data);
         assertGt(id, 0, "queued, not paid");
 
-        asSafe(abi.encodeCall(DrawletModule.setAllowUnlistedRecipients, (false)));
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.RecipientNotAllowlisted.selector, attacker));
+        asSafe(abi.encodeCall(AccuardModule.setAllowUnlistedRecipients, (false)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.RecipientNotAllowlisted.selector, attacker));
         execCosigned(address(usdc), 0, data);
     }
 
@@ -242,17 +242,17 @@ contract DrawletModuleTest is Base {
 
     /// Attack: unlimited Permit2 approval (type(uint160).max is Permit2's "unlimited").
     function test_attack_permit2UnlimitedApprove_reverts() public {
-        vm.expectPartialRevert(DrawletModule.UnlimitedApproval.selector);
+        vm.expectPartialRevert(AccuardModule.UnlimitedApproval.selector);
         exec(permit2, 0, permit2Approve(address(usdc), address(router), type(uint160).max));
     }
 
     function test_attack_permit2ApproveToAttacker_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.SpenderNotAllowlisted.selector, attacker));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.SpenderNotAllowlisted.selector, attacker));
         exec(permit2, 0, permit2Approve(address(usdc), attacker, 1e6));
     }
 
     function test_permit2_approveUnconfiguredToken_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.TokenNotConfigured.selector, address(weth)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.TokenNotConfigured.selector, address(weth)));
         exec(permit2, 0, permit2Approve(address(weth), address(router), 1));
     }
 
@@ -260,17 +260,17 @@ contract DrawletModuleTest is Base {
         bytes memory data = abi.encodeWithSignature(
             "transferFrom(address,address,uint160,address)", address(safe), attacker, uint160(1), address(usdc)
         );
-        vm.expectPartialRevert(DrawletModule.Permit2CallBlocked.selector);
+        vm.expectPartialRevert(AccuardModule.Permit2CallBlocked.selector);
         exec(permit2, 0, data);
     }
 
     function test_permit2_cannotBeGivenCallPermission() public {
-        bytes memory call = abi.encodeCall(DrawletModule.setCallPermission, (permit2, bytes4(0x12345678), 1));
+        bytes memory call = abi.encodeCall(AccuardModule.setCallPermission, (permit2, bytes4(0x12345678), 1));
         vm.prank(address(safe));
         module.scheduleChange(call);
         vm.warp(vm.getBlockTimestamp() + 2 days);
         vm.prank(address(safe));
-        vm.expectRevert(DrawletModule.InvalidConfig.selector);
+        vm.expectRevert(AccuardModule.InvalidConfig.selector);
         module.applyChange(call, 1);
     }
 
@@ -289,7 +289,7 @@ contract DrawletModuleTest is Base {
     function test_call_valueWithoutValueFlag_reverts() public {
         vm.expectRevert(
             abi.encodeWithSelector(
-                DrawletModule.ValueNotPermitted.selector, address(router), MockRouter.bigSwap.selector
+                AccuardModule.ValueNotPermitted.selector, address(router), MockRouter.bigSwap.selector
             )
         );
         execCosigned(address(router), 1, abi.encodeCall(MockRouter.bigSwap, ()));
@@ -297,43 +297,43 @@ contract DrawletModuleTest is Base {
 
     function test_call_otherSelector_reverts() public {
         vm.expectRevert(
-            abi.encodeWithSelector(DrawletModule.CallNotAllowed.selector, address(router), MockRouter.pull.selector)
+            abi.encodeWithSelector(AccuardModule.CallNotAllowed.selector, address(router), MockRouter.pull.selector)
         );
         exec(address(router), 0, abi.encodeCall(MockRouter.pull, (address(usdc), address(safe), 1)));
     }
 
     function test_call_unknownTarget_reverts() public {
-        vm.expectPartialRevert(DrawletModule.CallNotAllowed.selector);
+        vm.expectPartialRevert(AccuardModule.CallNotAllowed.selector);
         exec(attacker, 0, abi.encodeWithSignature("anything()"));
     }
 
     function test_call_cosignFlag_requiresCosign() public {
-        vm.expectRevert(DrawletModule.CosignRequired.selector);
+        vm.expectRevert(AccuardModule.CosignRequired.selector);
         exec(address(router), 0, abi.encodeCall(MockRouter.bigSwap, ()));
         execCosigned(address(router), 0, abi.encodeCall(MockRouter.bigSwap, ()));
         assertEq(router.pokes(), 1);
     }
 
     function test_reservedTokenSelectors_refusedEverywhere() public {
-        vm.expectPartialRevert(DrawletModule.UnsupportedAssetCall.selector);
+        vm.expectPartialRevert(AccuardModule.UnsupportedAssetCall.selector);
         exec(
             address(usdc),
             0,
             abi.encodeWithSignature("safeTransferFrom(address,address,uint256)", address(safe), attacker, 1)
         );
-        vm.expectPartialRevert(DrawletModule.UnsupportedAssetCall.selector);
+        vm.expectPartialRevert(AccuardModule.UnsupportedAssetCall.selector);
         exec(address(usdc), 0, abi.encodeWithSignature("transferAndCall(address,uint256,bytes)", attacker, 1, ""));
     }
 
     // ------------------------------------------------------------------ unreadable calldata
 
     function test_unreadable_shortSelector_reverts() public {
-        vm.expectRevert(DrawletModule.UnreadableCalldata.selector);
+        vm.expectRevert(AccuardModule.UnreadableCalldata.selector);
         exec(address(usdc), 0, hex"a9059c");
     }
 
     function test_unreadable_extraBytes_reverts() public {
-        vm.expectRevert(DrawletModule.UnreadableCalldata.selector);
+        vm.expectRevert(AccuardModule.UnreadableCalldata.selector);
         exec(address(usdc), 0, bytes.concat(transferData(alice, 1), hex"00"));
     }
 
@@ -342,14 +342,14 @@ contract DrawletModuleTest is Base {
         assembly ("memory-safe") {
             mstore(data, 67)
         }
-        vm.expectRevert(DrawletModule.UnreadableCalldata.selector);
+        vm.expectRevert(AccuardModule.UnreadableCalldata.selector);
         exec(address(usdc), 0, data);
     }
 
     function test_unreadable_dirtyAddressPadding_reverts() public {
         bytes memory data =
             abi.encodePacked(bytes4(0xa9059cbb), bytes32(uint256(uint160(alice)) | (1 << 200)), uint256(1));
-        vm.expectRevert(DrawletModule.DirtyAddress.selector);
+        vm.expectRevert(AccuardModule.DirtyAddress.selector);
         exec(address(usdc), 0, data);
     }
 
@@ -357,20 +357,20 @@ contract DrawletModuleTest is Base {
 
     /// Attack: the agent calls the Safe to add itself as owner or enable another module.
     function test_attack_callSafeItself_reverts() public {
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.ForbiddenTarget.selector, address(safe)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.ForbiddenTarget.selector, address(safe)));
         exec(address(safe), 0, abi.encodeWithSignature("addOwnerWithThreshold(address,uint256)", agent, 1));
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.ForbiddenTarget.selector, address(safe)));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.ForbiddenTarget.selector, address(safe)));
         exec(address(safe), 1 ether, "");
     }
 
     /// Attack: the agent routes a config change through the Safe to the module.
     function test_attack_selfCallToChangeConfig_reverts() public {
-        bytes memory data = abi.encodeCall(DrawletModule.setAllowlisted, (attacker, true));
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.ForbiddenTarget.selector, address(module)));
+        bytes memory data = abi.encodeCall(AccuardModule.setAllowlisted, (attacker, true));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.ForbiddenTarget.selector, address(module)));
         exec(address(module), 0, data);
         // and directly
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.NotSafe.selector);
+        vm.expectRevert(AccuardModule.NotSafe.selector);
         module.setAllowlisted(attacker, true);
     }
 
@@ -387,14 +387,14 @@ contract DrawletModuleTest is Base {
 
     function test_onlyAgent() public {
         vm.prank(attacker);
-        vm.expectRevert(DrawletModule.NotAgent.selector);
+        vm.expectRevert(AccuardModule.NotAgent.selector);
         module.execute(alice, 1, "", 0, deadline(), "");
     }
 
     function test_agentDisabled_byTightening() public {
-        asSafe(abi.encodeCall(DrawletModule.setAgent, (address(0))));
+        asSafe(abi.encodeCall(AccuardModule.setAgent, (address(0))));
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.NotAgent.selector);
+        vm.expectRevert(AccuardModule.NotAgent.selector);
         module.execute(alice, 1, "", 0, deadline(), "");
     }
 
@@ -414,7 +414,7 @@ contract DrawletModuleTest is Base {
         vm.prank(agent);
         module.execute(alice, 0.1 ether, "", 0, deadline(), "");
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.BadNonce.selector, 1, 0));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.BadNonce.selector, 1, 0));
         module.execute(alice, 0.1 ether, "", 0, deadline(), "");
     }
 
@@ -422,15 +422,15 @@ contract DrawletModuleTest is Base {
     function test_attack_expiredDeadline_reverts() public {
         uint256 d = block.timestamp - 1;
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.DeadlineExpired.selector, d));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.DeadlineExpired.selector, d));
         module.execute(alice, 0.1 ether, "", 0, d, "");
     }
 
     function test_bumpNonce_onlySafe() public {
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.NotSafe.selector);
+        vm.expectRevert(AccuardModule.NotSafe.selector);
         module.bumpNonce();
-        asSafe(abi.encodeCall(DrawletModule.bumpNonce, ()));
+        asSafe(abi.encodeCall(AccuardModule.bumpNonce, ()));
         assertEq(module.nonce(), 1);
     }
 

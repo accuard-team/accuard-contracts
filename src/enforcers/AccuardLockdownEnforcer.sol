@@ -9,8 +9,8 @@ import {ModeLib, CallType, CALLTYPE_SINGLE, CALLTYPE_BATCH} from "@erc7579/lib/M
 
 import {ILockdownRegistry} from "../interfaces/ILockdownRegistry.sol";
 
-/// @title DrawletLockdownEnforcer
-/// @notice ERC-7710 caveat enforcer: the delegation can be redeemed only while the delegator's Drawlet
+/// @title AccuardLockdownEnforcer
+/// @notice ERC-7710 caveat enforcer: the delegation can be redeemed only while the delegator's Accuard
 ///         lockdown level (from LockdownRegistry) is at or below the level named in the terms. Frozen always
 ///         blocks. Executions that call the registry, or the delegator account itself, are refused, so a
 ///         delegate cannot lower the delegator's level or turn off its dead-man switch, directly or through
@@ -19,7 +19,7 @@ import {ILockdownRegistry} from "../interfaces/ILockdownRegistry.sol";
 /// @dev Terms: abi.encodePacked(address registry, uint8 maxLevel), 21 bytes, maxLevel 0..2.
 ///      Works with single and batch call types. Any other call type (delegatecall) is refused.
 ///      Caps, allowlists and time limits are left to MetaMask's existing enforcers; combine them.
-contract DrawletLockdownEnforcer is CaveatEnforcer {
+contract AccuardLockdownEnforcer is CaveatEnforcer {
     using ExecutionLib for bytes;
     using ModeLib for ModeCode;
 

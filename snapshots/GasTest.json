@@ -1,8 +1,8 @@
 {
   "execute: ERC-20 approve": "133332",
   "execute: ERC-20 transfer": "121621",
-  "execute: ERC-20 transfer, ECDSA + mock PQ co-sign": "157469",
-  "execute: ERC-20 transfer, ECDSA co-sign": "150023",
+  "execute: ERC-20 transfer, ECDSA + mock PQ co-sign": "157457",
+  "execute: ERC-20 transfer, ECDSA co-sign": "150011",
   "execute: Permit2 approve": "135720",
   "execute: first payment to unlisted address": "144056",
   "execute: native transfer": "111078",

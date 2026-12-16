@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch third-party Solidity libraries into lib/ at pinned versions.
-# Versions chosen 2026-12-15 and kept in step with the drawlet repository's contracts/.
+# Versions chosen 2026-12-15 and kept in step with the accuard repository's contracts/.
 # lib/ is gitignored: these are not committed, so re-run this after a fresh clone.
 set -euo pipefail
 cd "$(dirname "$0")"

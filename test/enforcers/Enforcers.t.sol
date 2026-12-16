@@ -17,8 +17,8 @@ import {
 } from "@erc7579/lib/ModeLib.sol";
 
 import {LockdownRegistry} from "../../src/enforcers/LockdownRegistry.sol";
-import {DrawletLockdownEnforcer} from "../../src/enforcers/DrawletLockdownEnforcer.sol";
-import {DrawletCosignEnforcer} from "../../src/enforcers/DrawletCosignEnforcer.sol";
+import {AccuardLockdownEnforcer} from "../../src/enforcers/AccuardLockdownEnforcer.sol";
+import {AccuardCosignEnforcer} from "../../src/enforcers/AccuardCosignEnforcer.sol";
 
 /// @dev The hooks are called the way MetaMask's DelegationManager calls them (msg.sender = the manager),
 ///      as MetaMask's own enforcer unit tests do. A full redemption through DelegationManager and a
@@ -38,12 +38,12 @@ contract EnforcerTestBase is Test {
 
 contract LockdownEnforcerTest is EnforcerTestBase {
     LockdownRegistry internal registry;
-    DrawletLockdownEnforcer internal enforcer;
+    AccuardLockdownEnforcer internal enforcer;
     address internal firewall = makeAddr("firewall");
 
     function setUp() public {
         registry = new LockdownRegistry();
-        enforcer = new DrawletLockdownEnforcer();
+        enforcer = new AccuardLockdownEnforcer();
         vm.startPrank(delegator);
         registry.setGuardian(guardian);
         registry.setFirewall(firewall);
@@ -66,26 +66,26 @@ contract LockdownEnforcerTest is EnforcerTestBase {
     function test_levelAboveMax_blocks() public {
         vm.prank(guardian);
         registry.raise(delegator, 2);
-        vm.expectRevert(abi.encodeWithSelector(DrawletLockdownEnforcer.LockdownActive.selector, 2, 1));
+        vm.expectRevert(abi.encodeWithSelector(AccuardLockdownEnforcer.LockdownActive.selector, 2, 1));
         hook(terms(1), ModeLib.encodeSimpleSingle(), single(token, 0, ""));
     }
 
     function test_frozen_alwaysBlocks() public {
         vm.prank(firewall);
         registry.raise(delegator, 3);
-        vm.expectRevert(abi.encodeWithSelector(DrawletLockdownEnforcer.LockdownActive.selector, 3, 2));
+        vm.expectRevert(abi.encodeWithSelector(AccuardLockdownEnforcer.LockdownActive.selector, 3, 2));
         hook(terms(2), ModeLib.encodeSimpleSingle(), single(token, 0, ""));
     }
 
     function test_maxLevelAbove2_invalidTerms() public {
-        vm.expectRevert(DrawletLockdownEnforcer.InvalidTerms.selector);
+        vm.expectRevert(AccuardLockdownEnforcer.InvalidTerms.selector);
         hook(terms(3), ModeLib.encodeSimpleSingle(), single(token, 0, ""));
     }
 
     /// Attack: the delegate uses the delegation to call the registry as the delegator and lower the level.
     function test_attack_delegateCallsRegistry_blocked() public {
         bytes memory lower = abi.encodeCall(LockdownRegistry.lower, (0));
-        vm.expectRevert(DrawletLockdownEnforcer.RegistryCallBlocked.selector);
+        vm.expectRevert(AccuardLockdownEnforcer.RegistryCallBlocked.selector);
         hook(terms(1), ModeLib.encodeSimpleSingle(), single(address(registry), 0, lower));
     }
 
@@ -93,19 +93,19 @@ contract LockdownEnforcerTest is EnforcerTestBase {
         Execution[] memory batch = new Execution[](2);
         batch[0] = Execution(token, 0, "");
         batch[1] = Execution(address(registry), 0, abi.encodeCall(LockdownRegistry.setHeartbeatTimeout, (0)));
-        vm.expectRevert(DrawletLockdownEnforcer.RegistryCallBlocked.selector);
+        vm.expectRevert(AccuardLockdownEnforcer.RegistryCallBlocked.selector);
         hook(terms(1), ModeLib.encodeSimpleBatch(), ExecutionLib.encodeBatch(batch));
     }
 
     /// Attack: call the delegator account itself (upgrade, signer change, nested redemption) to reach the
     /// registry as the delegator.
     function test_attack_selfCallToDelegator_blocked() public {
-        vm.expectRevert(DrawletLockdownEnforcer.SelfCallBlocked.selector);
+        vm.expectRevert(AccuardLockdownEnforcer.SelfCallBlocked.selector);
         hook(terms(1), ModeLib.encodeSimpleSingle(), single(delegator, 0, hex"12345678"));
         Execution[] memory batch = new Execution[](2);
         batch[0] = Execution(token, 0, "");
         batch[1] = Execution(delegator, 0, hex"12345678");
-        vm.expectRevert(DrawletLockdownEnforcer.SelfCallBlocked.selector);
+        vm.expectRevert(AccuardLockdownEnforcer.SelfCallBlocked.selector);
         hook(terms(1), ModeLib.encodeSimpleBatch(), ExecutionLib.encodeBatch(batch));
     }
 
@@ -118,7 +118,7 @@ contract LockdownEnforcerTest is EnforcerTestBase {
 
     function test_delegatecallMode_blocked() public {
         ModeCode mode = ModeLib.encode(CALLTYPE_DELEGATECALL, EXECTYPE_DEFAULT, MODE_DEFAULT, ModePayload.wrap(0));
-        vm.expectRevert(DrawletLockdownEnforcer.UnsupportedCallType.selector);
+        vm.expectRevert(AccuardLockdownEnforcer.UnsupportedCallType.selector);
         hook(terms(1), mode, abi.encodePacked(token, bytes("")));
     }
 
@@ -148,7 +148,7 @@ contract LockdownEnforcerTest is EnforcerTestBase {
         registry.setHeartbeatTimeout(1 hours);
         vm.warp(vm.getBlockTimestamp() + 1 hours + 1);
         assertEq(registry.effectiveLevel(delegator), 2);
-        vm.expectRevert(abi.encodeWithSelector(DrawletLockdownEnforcer.LockdownActive.selector, 2, 1));
+        vm.expectRevert(abi.encodeWithSelector(AccuardLockdownEnforcer.LockdownActive.selector, 2, 1));
         hook(terms(1), ModeLib.encodeSimpleSingle(), single(token, 0, ""));
         vm.prank(firewall);
         registry.heartbeat(delegator);
@@ -163,13 +163,13 @@ contract LockdownEnforcerTest is EnforcerTestBase {
 }
 
 contract CosignEnforcerTest is EnforcerTestBase {
-    DrawletCosignEnforcer internal enforcer;
+    AccuardCosignEnforcer internal enforcer;
     address internal signer;
     uint256 internal signerKey;
     bytes32 internal constant DELEGATION_HASH = keccak256("delegation");
 
     function setUp() public {
-        enforcer = new DrawletCosignEnforcer();
+        enforcer = new AccuardCosignEnforcer();
         (signer, signerKey) = makeAddrAndKey("firewall");
     }
 
@@ -198,7 +198,7 @@ contract CosignEnforcerTest is EnforcerTestBase {
     }
 
     function test_aboveThreshold_needsSignature() public {
-        vm.expectRevert(DrawletCosignEnforcer.CosignRequired.selector);
+        vm.expectRevert(AccuardCosignEnforcer.CosignRequired.selector);
         hook(terms(100), "", transfer(101));
     }
 
@@ -206,7 +206,7 @@ contract CosignEnforcerTest is EnforcerTestBase {
         bytes memory exec = transfer(1_000);
         bytes memory a = args(exec, bytes32(uint256(1)), vm.getBlockTimestamp() + 1 hours, signerKey);
         hook(terms(100), a, exec);
-        vm.expectRevert(DrawletCosignEnforcer.CosignAlreadyUsed.selector);
+        vm.expectRevert(AccuardCosignEnforcer.CosignAlreadyUsed.selector);
         hook(terms(100), a, exec);
     }
 
@@ -222,13 +222,13 @@ contract CosignEnforcerTest is EnforcerTestBase {
         (, uint256 otherKey) = makeAddrAndKey("other");
         bytes memory exec = transfer(1_000);
         bytes memory a = args(exec, bytes32(uint256(1)), vm.getBlockTimestamp() + 1 hours, otherKey);
-        vm.expectRevert(DrawletCosignEnforcer.InvalidCosignature.selector);
+        vm.expectRevert(AccuardCosignEnforcer.InvalidCosignature.selector);
         hook(terms(100), a, exec);
     }
 
     function test_signatureForOtherExecution_reverts() public {
         bytes memory a = args(transfer(1_000), bytes32(uint256(1)), vm.getBlockTimestamp() + 1 hours, signerKey);
-        vm.expectRevert(DrawletCosignEnforcer.InvalidCosignature.selector);
+        vm.expectRevert(AccuardCosignEnforcer.InvalidCosignature.selector);
         hook(terms(100), a, transfer(2_000));
     }
 
@@ -237,7 +237,7 @@ contract CosignEnforcerTest is EnforcerTestBase {
         uint256 d = vm.getBlockTimestamp() + 1 hours;
         bytes memory a = args(exec, bytes32(uint256(1)), d, signerKey);
         vm.warp(d + 1);
-        vm.expectRevert(abi.encodeWithSelector(DrawletCosignEnforcer.CosignExpired.selector, d));
+        vm.expectRevert(abi.encodeWithSelector(AccuardCosignEnforcer.CosignExpired.selector, d));
         hook(terms(100), a, exec);
     }
 
@@ -245,13 +245,13 @@ contract CosignEnforcerTest is EnforcerTestBase {
         bytes memory exec = transfer(1_000);
         bytes memory a = args(exec, bytes32(uint256(1)), vm.getBlockTimestamp() + 1 hours, signerKey);
         vm.chainId(4663);
-        vm.expectRevert(DrawletCosignEnforcer.InvalidCosignature.selector);
+        vm.expectRevert(AccuardCosignEnforcer.InvalidCosignature.selector);
         hook(terms(100), a, exec);
     }
 
     function test_unreadableCalldata_alwaysNeedsSignature() public {
         bytes memory exec = single(token, 0, abi.encodeWithSignature("setApprovalForAll(address,bool)", alice, true));
-        vm.expectRevert(DrawletCosignEnforcer.CosignRequired.selector);
+        vm.expectRevert(AccuardCosignEnforcer.CosignRequired.selector);
         hook(terms(type(uint256).max - 1), "", exec);
     }
 
@@ -274,7 +274,7 @@ contract CosignEnforcerTest is EnforcerTestBase {
     function testFuzz_threshold(uint256 amount, uint256 threshold) public {
         amount = bound(amount, 0, type(uint128).max);
         threshold = bound(threshold, 0, type(uint128).max);
-        if (amount > threshold) vm.expectRevert(DrawletCosignEnforcer.CosignRequired.selector);
+        if (amount > threshold) vm.expectRevert(AccuardCosignEnforcer.CosignRequired.selector);
         hook(terms(threshold), "", transfer(amount));
     }
 }

@@ -1,13 +1,13 @@
-# drawlet-contracts
+# accuard-contracts
 
-**The on-chain guard for Drawlet: hard limits an AI agent cannot talk its way past.**
+**The on-chain guard for Accuard: hard limits an AI agent cannot talk its way past.**
 
-[![CI](https://github.com/drawlet-team/drawlet-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/drawlet-team/drawlet-contracts/actions/workflows/ci.yml)
+[![CI](https://github.com/accuard/accuard-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/accuard/accuard-contracts/actions/workflows/ci.yml)
 
 > **Not audited. Do not use with real funds.** This is v0.1: written, tested, and not yet reviewed
 > by anyone outside the team.
 
-[Drawlet](https://github.com/drawlet-team/drawlet) is a firewall between an AI agent and its
+[Accuard](https://github.com/accuard/accuard) is a firewall between an AI agent and its
 wallet on Robinhood Chain. The off-chain firewall reads every transaction the agent wants to
 send, traces where its recipient and amount came from, simulates it, and decides. That is a
 server, and servers get hacked, go down, or have bugs.
@@ -15,11 +15,11 @@ server, and servers get hacked, go down, or have bugs.
 This repository is the backstop. It holds the rules in contracts on the chain, where neither the
 agent nor a compromised firewall server can change them quickly:
 
-- **`DrawletModule`**, a [Safe](https://safe.global) module. Humans own the Safe. The agent is
+- **`AccuardModule`**, a [Safe](https://safe.global) module. Humans own the Safe. The agent is
   **not** an owner: it can only spend by asking the module, and the module checks every call
   against a policy that only the Safe's owners can set.
-- **Two ERC-7710 caveat enforcers** for MetaMask smart accounts (`DrawletLockdownEnforcer`,
-  `DrawletCosignEnforcer`), plus the small `LockdownRegistry` they read.
+- **Two ERC-7710 caveat enforcers** for MetaMask smart accounts (`AccuardLockdownEnforcer`,
+  `AccuardCosignEnforcer`), plus the small `LockdownRegistry` they read.
 
 Chain: Robinhood Chain (Arbitrum Nitro L2), mainnet chain ID 4663, testnet 46630.
 
@@ -44,16 +44,16 @@ What it does not protect against is listed under [Known limits](#known-limits).
 flowchart LR
     subgraph offchain["Off-chain"]
         A["AI agent<br/>holds the agent key"]
-        F["Drawlet firewall<br/>holds the co-sign key"]
+        F["Accuard firewall<br/>holds the co-sign key"]
     end
 
     subgraph onchain["Robinhood Chain"]
-        M["DrawletModule<br/>one clone per Safe"]
+        M["AccuardModule<br/>one clone per Safe"]
         S["Safe<br/>owned by humans"]
         V1["ECDSAVerifier<br/>scheme 1"]
         V2["PQ verifier slot<br/>ML-DSA / Falcon (planned)"]
         T["Tokens, Permit2,<br/>allowed contracts"]
-        FAC["DrawletModuleFactory"]
+        FAC["AccuardModuleFactory"]
     end
 
     H["Human owners"]
@@ -91,13 +91,13 @@ One call, step by step:
 
 | Contract                  | Solidity | What it does                                                                                                  |
 | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `DrawletModule`           | 0.8.28   | The Safe module: policy, rolling caps, co-sign, delay queue, lockdown levels, dead-man switch, delayed config |
-| `DrawletModuleFactory`    | 0.8.28   | Makes one module clone per Safe. The Safe must call it itself, so the clone is bound to the caller            |
+| `AccuardModule`           | 0.8.28   | The Safe module: policy, rolling caps, co-sign, delay queue, lockdown levels, dead-man switch, delayed config |
+| `AccuardModuleFactory`    | 0.8.28   | Makes one module clone per Safe. The Safe must call it itself, so the clone is bound to the caller            |
 | `ECDSAVerifier`           | 0.8.28   | Signature scheme 1 (ECDSA, secp256k1) behind `ISignatureVerifier`. Rejects malleable high-s signatures         |
 | `ISignatureVerifier`      | ^0.8.23  | One interface per signature scheme, so schemes can be swapped (crypto agility)                                 |
 | `LockdownRegistry`        | 0.8.23   | Lockdown level, guardian, firewall and heartbeat per MetaMask smart account                                    |
-| `DrawletLockdownEnforcer` | 0.8.23   | ERC-7710 caveat: the delegation works only while the delegator's level is at or below a limit                  |
-| `DrawletCosignEnforcer`   | 0.8.23   | ERC-7710 caveat: executions above a threshold need the firewall's EIP-712 co-signature in the caveat args      |
+| `AccuardLockdownEnforcer` | 0.8.23   | ERC-7710 caveat: the delegation works only while the delegator's level is at or below a limit                  |
+| `AccuardCosignEnforcer`   | 0.8.23   | ERC-7710 caveat: executions above a threshold need the firewall's EIP-712 co-signature in the caveat args      |
 
 The enforcers use solc 0.8.23 because MetaMask's delegation framework pins it. `foundry.toml`
 sets `auto_detect_solc = true` so each file builds with its own pragma.
@@ -105,7 +105,7 @@ sets `auto_detect_solc = true` so each file builds with its own pragma.
 ### Why one clone per Safe
 
 Griffin and similar designs use one shared module for every Safe, keyed by `msg.sender`. We
-chose a minimal-proxy clone per Safe (`DrawletModuleFactory`, OpenZeppelin `Clones`):
+chose a minimal-proxy clone per Safe (`AccuardModuleFactory`, OpenZeppelin `Clones`):
 
 - **No shared storage.** A bug in key derivation cannot let one Safe's config touch another's.
   `safe` is a single storage value, and every check is a plain comparison against it.
@@ -208,7 +208,7 @@ co-signature from the firewall over this EIP-712 struct:
 ```text
 Cosign(address safe, address to, uint256 value, bytes32 dataHash,
        uint256 nonce, uint256 deadline, uint256 chainId)
-domain: name "DrawletModule", version "1", chainId, verifyingContract = the module clone
+domain: name "AccuardModule", version "1", chainId, verifyingContract = the module clone
 ```
 
 The chain ID is in both the struct and the domain; the module address is in the domain. The
@@ -234,7 +234,7 @@ other still holds.
 **There is no real post-quantum verifier in this repository.** `MockPQVerifier` in `test/` is a
 stand-in that only proves the wiring. The next step is to put a real ML-DSA verifier behind
 `ISignatureVerifier`: either ZKNox's ETHDILITHIUM in Solidity, or an Arbitrum Stylus verifier.
-Self-reported figures collected in the Drawlet build plan put pure-EVM ML-DSA-44 at 1.2M to
+Self-reported figures collected in the Accuard build plan put pure-EVM ML-DSA-44 at 1.2M to
 13.5M gas per verification and Stylus at about 110k. These are other projects' claims, not our
 measurements. Whether Stylus is enabled on Robinhood Chain has not been confirmed.
 
@@ -335,14 +335,14 @@ and so on) and leave no event; the firewall sees them as failed transactions.
 
 For an agent that holds a MetaMask delegation instead of a Safe module, add these caveats:
 
-- **`DrawletLockdownEnforcer`**, terms `abi.encodePacked(address registry, uint8 maxLevel)`.
+- **`AccuardLockdownEnforcer`**, terms `abi.encodePacked(address registry, uint8 maxLevel)`.
   Reverts unless the delegator's effective level in `LockdownRegistry` is at most `maxLevel`
   (0 to 2; Frozen always blocks). It also refuses any execution, single or inside a batch,
   that targets the registry or the delegator account itself, so a delegate cannot lower its
   delegator's level directly or through the account's self-call functions (upgrades, signer
   changes, nested redemptions). Delegatecall modes are refused. Put it on the root delegation:
   in a re-delegation chain each hop has its own delegator.
-- **`DrawletCosignEnforcer`**, terms `abi.encodePacked(address signer, uint256 threshold)`,
+- **`AccuardCosignEnforcer`**, terms `abi.encodePacked(address signer, uint256 threshold)`,
   args `abi.encode(uint256 deadline, bytes32 salt, bytes signature)`. If the execution's amount
   is above the threshold, the firewall's EIP-712 signature over
   `DelegationCosign(delegator, redeemer, target, value, dataHash, delegationHash, salt, deadline)`
@@ -355,7 +355,7 @@ For an agent that holds a MetaMask delegation instead of a Safe module, add thes
 For plain caps and allowlists, use MetaMask's existing enforcers rather than anything new from
 us: `ERC20TransferAmountEnforcer`, `ERC20PeriodTransferEnforcer`,
 `NativeTokenPeriodTransferEnforcer`, `AllowedTargetsEnforcer`, `AllowedMethodsEnforcer`,
-`ValueLteEnforcer`, `TimestampEnforcer`, `LimitedCallsEnforcer`. Pair `DrawletCosignEnforcer`
+`ValueLteEnforcer`, `TimestampEnforcer`, `LimitedCallsEnforcer`. Pair `AccuardCosignEnforcer`
 with `AllowedTargetsEnforcer` on one token per delegation, because its threshold is a single
 number for both native value and token amounts.
 
@@ -375,7 +375,7 @@ v1.5.0, MetaMask Delegation Framework v1.3.0, Uniswap Permit2 at
 
 Setting up a Safe (two owner transactions, or one MultiSend):
 
-1. The Safe calls `DrawletModuleFactory.deployModule(params, salt)`. `params` sets the agent,
+1. The Safe calls `AccuardModuleFactory.deployModule(params, salt)`. `params` sets the agent,
    guardian, firewall, verifiers, delays, tokens, allowlist and call permissions.
 2. The Safe calls its own `enableModule(factory.predictModule(safe, salt))`.
 
@@ -385,11 +385,11 @@ The agent then calls `module.execute(to, value, data, module.nonce(), deadline, 
 
 ```bash
 forge test                               # everything (fork test skips itself)
-forge test --mc DrawletModuleTest -vv    # rules and attack cases
+forge test --mc AccuardModuleTest -vv    # rules and attack cases
 forge test --mc WindowInvariantTest -vv  # invariant: never more than the cap in any 24h
 forge test --mc GasTest                  # writes snapshots/GasTest.json
 forge test --gas-report
-DRAWLET_FORK_TEST=1 forge test --mc RobinhoodTestnetForkTest -vv   # needs network
+ACCUARD_FORK_TEST=1 forge test --mc RobinhoodTestnetForkTest -vv   # needs network
 ```
 
 Tests deploy real Safe v1.5.0 contracts (`SafeL2` singleton plus `SafeProxyFactory`), a real
@@ -397,7 +397,7 @@ Permit2, and the module through the factory, enabled by owner transactions.
 
 | Suite                    | Covers                                                                                                                                                                                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DrawletModuleTest`      | Every rule both ways. Attacks: drain to a new address, drain in small payments, small-then-big queue bypass, allowance build-up with `increaseAllowance`, value on a contract call without `CALL_VALUE`, unlimited approve, `setApprovalForAll`, `transferFrom` pulling, Permit2 unlimited and attacker approvals, calls to the Safe and module, delegatecall, replay, expired deadline, malformed calldata |
+| `AccuardModuleTest`      | Every rule both ways. Attacks: drain to a new address, drain in small payments, small-then-big queue bypass, allowance build-up with `increaseAllowance`, value on a contract call without `CALL_VALUE`, unlimited approve, `setApprovalForAll`, `transferFrom` pulling, Permit2 unlimited and attacker approvals, calls to the Safe and module, delegatecall, replay, expired deadline, malformed calldata |
 | `CosignTest`             | Threshold, wrong signer, different call, replay under a new nonce, wrong chain, chain ID change, expired, `bumpNonce`, high-s malleability, scheme mismatch, hybrid PQ both ways                                                                         |
 | `WindowTest`             | Midnight double spend, window edges, sliding expiry, approvals sharing the cap, prune bound; fuzz: `maxPerTx`, rolling cap, Cautious halving                                                                                                          |
 | `QueueTest`              | Queue, known status per token, `forgetRecipient`, co-signature needed at execution after the threshold dropped, too early, after delay, twice, mismatched call, expiry, cancel by Safe (direct and through a real Safe transaction) and guardian, not by agent, Restricted after queueing, cap at execution                                                     |
@@ -506,7 +506,7 @@ Honest list, most important first.
   contract playing the DelegationManager. A full redemption through `DelegationManager` and a
   DeleGator account is not tested in v0.1: MetaMask's sources pin solc 0.8.23 while OpenZeppelin
   5.7 needs 0.8.24 for some files they import, so it needs a remapping context of its own.
-- **`DrawletCosignEnforcer` is ECDSA only.** The hybrid PQ path exists only in the module.
+- **`AccuardCosignEnforcer` is ECDSA only.** The hybrid PQ path exists only in the module.
 - **`LockdownRegistry` lowering is instant**, unlike the module's.
 - **No real post-quantum verifier.** See the co-signature section.
 - **Gas numbers are from tests, not from Robinhood Chain.** The L1 data fee is not included.
@@ -527,8 +527,8 @@ Honest list, most important first.
 
 ```text
 src/
-  DrawletModule.sol           the Safe module
-  DrawletModuleFactory.sol    one clone per Safe
+  AccuardModule.sol           the Safe module
+  AccuardModuleFactory.sol    one clone per Safe
   interfaces/                 ISafe, ISignatureVerifier, ILockdownRegistry
   verifiers/ECDSAVerifier.sol scheme 1
   enforcers/                  ERC-7710 caveat enforcers and LockdownRegistry (solc 0.8.23)
@@ -541,7 +541,7 @@ install-libs.sh               pinned libraries
 ## Security
 
 Found a vulnerability? Do not open an issue. Follow the
-[security policy](https://github.com/drawlet-team/.github/blob/main/SECURITY.md).
+[security policy](https://github.com/accuard/.github/blob/main/SECURITY.md).
 
 ## Licence
 

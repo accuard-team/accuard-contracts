@@ -5,7 +5,7 @@ import {ISafe} from "./interfaces/ISafe.sol";
 import {ISignatureVerifier} from "./interfaces/ISignatureVerifier.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
-/// @title DrawletModule
+/// @title AccuardModule
 /// @notice A Safe module that lets an AI agent's key spend from a Safe, but only inside a policy the Safe
 ///         itself set. The agent is not a Safe owner. Every move it asks for goes through `execute`, which
 ///         reads the call, applies the rules below, and only then asks the Safe to run it (always as a
@@ -21,8 +21,8 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 ///         - Above a per-token threshold the firewall must co-sign (classical, plus post-quantum if set).
 ///         - Lockdown levels, a dead-man switch on the firewall's heartbeat, and delayed loosening.
 ///
-/// @dev One clone per Safe, made by DrawletModuleFactory. Storage is never shared between Safes.
-contract DrawletModule {
+/// @dev One clone per Safe, made by AccuardModuleFactory. Storage is never shared between Safes.
+contract AccuardModule {
     // ---------------------------------------------------------------------------------------------
     // Types
     // ---------------------------------------------------------------------------------------------
@@ -113,7 +113,7 @@ contract DrawletModule {
     // Constants
     // ---------------------------------------------------------------------------------------------
 
-    string public constant NAME = "DrawletModule";
+    string public constant NAME = "AccuardModule";
     string public constant VERSION = "0.1.0";
 
     uint256 public constant WINDOW = 24 hours;

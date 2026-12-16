@@ -45,6 +45,6 @@ jobs:
       - name: Build
         run: forge build
 
-      # The Robinhood testnet fork test skips itself unless DRAWLET_FORK_TEST=1, which CI does not set.
+      # The Robinhood testnet fork test skips itself unless ACCUARD_FORK_TEST=1, which CI does not set.
       - name: Test
         run: forge test

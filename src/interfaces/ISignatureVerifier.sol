@@ -4,7 +4,7 @@ pragma solidity ^0.8.23;
 /// @title ISignatureVerifier
 /// @notice One signature scheme behind one interface, so schemes can be swapped without changing the
 ///         contracts that ask for a signature (crypto agility).
-/// @dev Scheme IDs used by Drawlet:
+/// @dev Scheme IDs used by Accuard:
 ///        1 = ECDSA over secp256k1 (implemented: ECDSAVerifier)
 ///        2 = ML-DSA-44 (FIPS 204), 3 = ML-DSA-65, 4 = Falcon-512 / FN-DSA (reserved: no on-chain
 ///            verifier is shipped in v0.1; tests use a mock behind this interface)

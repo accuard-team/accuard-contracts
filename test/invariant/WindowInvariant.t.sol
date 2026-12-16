@@ -3,13 +3,13 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {Base} from "../utils/Base.t.sol";
-import {DrawletModule} from "../../src/DrawletModule.sol";
+import {AccuardModule} from "../../src/AccuardModule.sol";
 import {MockERC20} from "../mocks/Mocks.sol";
 
 /// @dev Plays a hostile agent that also holds the firewall's co-signing key (the worst case): random amounts,
 ///      random recipients, approvals and transfers, random time jumps, lockdown changes.
 contract AgentHandler is Test {
-    DrawletModule internal module;
+    AccuardModule internal module;
     MockERC20 internal usdc;
     address internal agent;
     uint256 internal firewallKey;
@@ -22,7 +22,7 @@ contract AgentHandler is Test {
     uint256 public outflowFromSafe; // tokens that actually left the Safe (balance drop)
 
     constructor(
-        DrawletModule module_,
+        AccuardModule module_,
         MockERC20 usdc_,
         address agent_,
         uint256 firewallKey_,
@@ -87,9 +87,9 @@ contract AgentHandler is Test {
     }
 
     function cautious() external {
-        if (module.level() == DrawletModule.Level.Normal) {
+        if (module.level() == AccuardModule.Level.Normal) {
             vm.prank(module.guardian());
-            module.raiseLockdown(DrawletModule.Level.Cautious);
+            module.raiseLockdown(AccuardModule.Level.Cautious);
         }
     }
 

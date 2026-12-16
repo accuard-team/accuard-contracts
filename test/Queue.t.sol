@@ -2,7 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Base} from "./utils/Base.t.sol";
-import {DrawletModule} from "../src/DrawletModule.sol";
+import {AccuardModule} from "../src/AccuardModule.sol";
 
 /// @notice The delay queue for first payments to unlisted recipients.
 contract QueueTest is Base {
@@ -33,7 +33,7 @@ contract QueueTest is Base {
         uint256 id = queue();
         vm.warp(vm.getBlockTimestamp() + 1 days - 1);
         vm.prank(agent);
-        vm.expectPartialRevert(DrawletModule.QueuedPaymentNotReady.selector);
+        vm.expectPartialRevert(AccuardModule.QueuedPaymentNotReady.selector);
         module.executeQueued(id, address(usdc), 0, data);
     }
 
@@ -58,7 +58,7 @@ contract QueueTest is Base {
         vm.prank(agent);
         module.executeQueued(id, address(usdc), 0, data);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.UnknownQueuedPayment.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.UnknownQueuedPayment.selector, id));
         module.executeQueued(id, address(usdc), 0, data);
     }
 
@@ -66,7 +66,7 @@ contract QueueTest is Base {
         uint256 id = queue();
         vm.warp(vm.getBlockTimestamp() + 1 days);
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.QueuedPaymentMismatch.selector);
+        vm.expectRevert(AccuardModule.QueuedPaymentMismatch.selector);
         module.executeQueued(id, address(usdc), 0, transferData(attacker, 300e6));
     }
 
@@ -74,22 +74,22 @@ contract QueueTest is Base {
         uint256 id = queue();
         vm.warp(vm.getBlockTimestamp() + 4 days + 1);
         vm.prank(agent);
-        vm.expectPartialRevert(DrawletModule.QueuedPaymentExpired.selector);
+        vm.expectPartialRevert(AccuardModule.QueuedPaymentExpired.selector);
         module.executeQueued(id, address(usdc), 0, data);
     }
 
     function test_cancelBySafe() public {
         uint256 id = queue();
-        asSafe(abi.encodeCall(DrawletModule.cancelQueued, (id)));
+        asSafe(abi.encodeCall(AccuardModule.cancelQueued, (id)));
         vm.warp(vm.getBlockTimestamp() + 1 days);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.UnknownQueuedPayment.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.UnknownQueuedPayment.selector, id));
         module.executeQueued(id, address(usdc), 0, data);
     }
 
     function test_cancelThroughRealSafeTx() public {
         uint256 id = queue();
-        safeExec(address(module), 0, abi.encodeCall(DrawletModule.cancelQueued, (id)));
+        safeExec(address(module), 0, abi.encodeCall(AccuardModule.cancelQueued, (id)));
         (, uint64 at,,) = module.queuedPayments(id);
         assertEq(at, 0);
     }
@@ -105,7 +105,7 @@ contract QueueTest is Base {
     function test_cancelByAgent_reverts() public {
         uint256 id = queue();
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.NotSafeOrGuardian.selector);
+        vm.expectRevert(AccuardModule.NotSafeOrGuardian.selector);
         module.cancelQueued(id);
     }
 
@@ -113,19 +113,19 @@ contract QueueTest is Base {
         uint256 id = queue();
         vm.warp(vm.getBlockTimestamp() + 1 days);
         vm.prank(attacker);
-        vm.expectRevert(DrawletModule.NotAgent.selector);
+        vm.expectRevert(AccuardModule.NotAgent.selector);
         module.executeQueued(id, address(usdc), 0, data);
     }
 
     function test_queuedThenRestricted_cannotExecute() public {
         uint256 id = queue();
         vm.prank(firewall);
-        module.raiseLockdown(DrawletModule.Level.Restricted);
+        module.raiseLockdown(AccuardModule.Level.Restricted);
         vm.warp(vm.getBlockTimestamp() + 1 days);
         vm.prank(firewall);
         module.heartbeat();
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.RecipientNotAllowlisted.selector, bob));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.RecipientNotAllowlisted.selector, bob));
         module.executeQueued(id, address(usdc), 0, data);
     }
 
@@ -138,14 +138,14 @@ contract QueueTest is Base {
         vm.prank(firewall);
         module.heartbeat();
         vm.prank(agent);
-        vm.expectPartialRevert(DrawletModule.DailyCapExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.DailyCapExceeded.selector);
         module.executeQueued(id, address(usdc), 0, data);
     }
 
     function test_restricted_noNewQueueEntries() public {
         vm.prank(guardian);
-        module.raiseLockdown(DrawletModule.Level.Restricted);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.RecipientNotAllowlisted.selector, bob));
+        module.raiseLockdown(AccuardModule.Level.Restricted);
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.RecipientNotAllowlisted.selector, bob));
         exec(address(usdc), 0, data);
     }
 
@@ -164,10 +164,10 @@ contract QueueTest is Base {
         bytes memory mid = transferData(bob, 400e6); // above queueAbove, below cosignAbove (500e6)
         uint256 id = exec(address(usdc), 0, mid);
         vm.prank(guardian);
-        module.raiseLockdown(DrawletModule.Level.Cautious); // cosignAbove -> 250e6
+        module.raiseLockdown(AccuardModule.Level.Cautious); // cosignAbove -> 250e6
         vm.warp(vm.getBlockTimestamp() + 1 days);
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.QueuedPaymentNeedsCosign.selector);
+        vm.expectRevert(AccuardModule.QueuedPaymentNeedsCosign.selector);
         module.executeQueued(id, address(usdc), 0, mid);
     }
 
@@ -187,9 +187,9 @@ contract QueueTest is Base {
         vm.prank(agent);
         module.executeQueued(id, address(usdc), 0, data);
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.NotSafe.selector);
+        vm.expectRevert(AccuardModule.NotSafe.selector);
         module.forgetRecipient(bob, address(usdc));
-        asSafe(abi.encodeCall(DrawletModule.forgetRecipient, (bob, address(usdc))));
+        asSafe(abi.encodeCall(AccuardModule.forgetRecipient, (bob, address(usdc))));
         vm.prank(firewall);
         module.heartbeat();
         assertGt(exec(address(usdc), 0, data), 0, "queued again");
@@ -197,7 +197,7 @@ contract QueueTest is Base {
 
     function test_cosignCheckedAtQueueTime() public {
         bytes memory big = transferData(bob, 900e6);
-        vm.expectRevert(DrawletModule.CosignRequired.selector);
+        vm.expectRevert(AccuardModule.CosignRequired.selector);
         exec(address(usdc), 0, big);
         uint256 id = execCosigned(address(usdc), 0, big);
         vm.warp(vm.getBlockTimestamp() + 1 days);

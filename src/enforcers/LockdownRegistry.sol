@@ -6,13 +6,13 @@ import {ILockdownRegistry} from "../interfaces/ILockdownRegistry.sol";
 
 /// @title LockdownRegistry
 /// @notice Lockdown levels for MetaMask smart accounts (ERC-7710 delegators), read by
-///         DrawletLockdownEnforcer. Each delegator controls its own entry:
+///         AccuardLockdownEnforcer. Each delegator controls its own entry:
 ///         - the delegator, its guardian or its firewall may raise the level;
 ///         - only the delegator may lower it;
 ///         - optional dead-man switch: if the firewall's heartbeat is older than `heartbeatTimeout`,
 ///           the effective level is at least Restricted.
-/// @dev Pinned to 0.8.23 so the 0.8.23 enforcer tests can deploy it directly. Unlike DrawletModule,
-///      lowering here is instant: v0.1 keeps the registry small. DrawletLockdownEnforcer refuses any
+/// @dev Pinned to 0.8.23 so the 0.8.23 enforcer tests can deploy it directly. Unlike AccuardModule,
+///      lowering here is instant: v0.1 keeps the registry small. AccuardLockdownEnforcer refuses any
 ///      execution that targets this registry, so a delegate cannot lower its delegator's level.
 contract LockdownRegistry is ILockdownRegistry {
     uint8 public constant NORMAL = 0;

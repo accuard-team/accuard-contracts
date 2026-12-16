@@ -2,7 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Base} from "./utils/Base.t.sol";
-import {DrawletModule} from "../src/DrawletModule.sol";
+import {AccuardModule} from "../src/AccuardModule.sol";
 import {ISignatureVerifier} from "../src/interfaces/ISignatureVerifier.sol";
 
 /// @notice Firewall co-signature: threshold, EIP-712 binding, replay, deadline, chain, hybrid PQ.
@@ -22,7 +22,7 @@ contract CosignTest is Base {
     }
 
     function test_aboveThreshold_withoutCosign_reverts() public {
-        vm.expectRevert(DrawletModule.CosignRequired.selector);
+        vm.expectRevert(AccuardModule.CosignRequired.selector);
         exec(address(usdc), 0, transferData(alice, 500e6 + 1));
     }
 
@@ -37,7 +37,7 @@ contract CosignTest is Base {
         bytes memory data = transferData(alice, 900e6);
         bytes memory sig = envelope(digestFor(address(usdc), 0, data, 0, d, block.chainid), otherKey, "");
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -48,7 +48,7 @@ contract CosignTest is Base {
         bytes memory sent = transferData(alice, 900e6);
         bytes memory sig = cosign(address(usdc), 0, signed, 0, d);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, sent, 0, d, sig);
     }
 
@@ -60,7 +60,7 @@ contract CosignTest is Base {
         vm.prank(agent);
         module.execute(address(usdc), 0, data, 0, d, sig);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, data, 1, d, sig);
     }
 
@@ -70,7 +70,7 @@ contract CosignTest is Base {
         bytes memory data = transferData(alice, 900e6);
         bytes memory sig = envelope(digestFor(address(usdc), 0, data, 0, d, 4663), firewallKey, "");
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -81,7 +81,7 @@ contract CosignTest is Base {
         bytes memory sig = cosign(address(usdc), 0, data, 0, d);
         vm.chainId(999);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -91,7 +91,7 @@ contract CosignTest is Base {
         bytes memory sig = cosign(address(usdc), 0, data, 0, d);
         vm.warp(d + 1);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.DeadlineExpired.selector, d));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.DeadlineExpired.selector, d));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -99,9 +99,9 @@ contract CosignTest is Base {
         uint256 d = deadline();
         bytes memory data = transferData(alice, 900e6);
         bytes memory sig = cosign(address(usdc), 0, data, 0, d);
-        asSafe(abi.encodeCall(DrawletModule.bumpNonce, ()));
+        asSafe(abi.encodeCall(AccuardModule.bumpNonce, ()));
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.BadNonce.selector, 1, 0));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.BadNonce.selector, 1, 0));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -115,7 +115,7 @@ contract CosignTest is Base {
         uint8 flippedV = v == 27 ? 28 : 27;
         bytes memory sig = abi.encode(uint16(1), abi.encodePacked(r, highS, flippedV), uint16(0), bytes(""));
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -126,18 +126,18 @@ contract CosignTest is Base {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(firewallKey, digest);
         bytes memory sig = abi.encode(uint16(7), abi.encodePacked(r, s, v), uint16(0), bytes(""));
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.SchemeMismatch.selector, 1, 7));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.SchemeMismatch.selector, 1, 7));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
     function test_noClassicalVerifier_deniesCosignedMoves() public {
         // Removing the classical verifier is a tightening: instant.
-        asSafe(abi.encodeCall(DrawletModule.setClassicalVerifier, (ISignatureVerifier(address(0)), bytes(""))));
+        asSafe(abi.encodeCall(AccuardModule.setClassicalVerifier, (ISignatureVerifier(address(0)), bytes(""))));
         uint256 d = deadline();
         bytes memory data = transferData(alice, 900e6);
         bytes memory sig = cosign(address(usdc), 0, data, 0, d);
         vm.prank(agent);
-        vm.expectRevert(DrawletModule.CosignerNotConfigured.selector);
+        vm.expectRevert(AccuardModule.CosignerNotConfigured.selector);
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -145,7 +145,7 @@ contract CosignTest is Base {
 
     function addPq() internal {
         // Adding a PQ verifier where there was none is a tightening: instant.
-        asSafe(abi.encodeCall(DrawletModule.setPqVerifier, (pq, pqKey)));
+        asSafe(abi.encodeCall(AccuardModule.setPqVerifier, (pq, pqKey)));
         assertEq(module.pqVerifier().schemeId, 2);
     }
 
@@ -165,7 +165,7 @@ contract CosignTest is Base {
         bytes memory data = transferData(alice, 900e6);
         bytes memory sig = envelope(digestFor(address(usdc), 0, data, 0, d, block.chainid), firewallKey, "");
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.SchemeMismatch.selector, 2, 0));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.SchemeMismatch.selector, 2, 0));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -177,7 +177,7 @@ contract CosignTest is Base {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(firewallKey, digest);
         bytes memory sig = abi.encode(uint16(1), abi.encodePacked(r, s, v), uint16(2), abi.encodePacked(bytes32(0)));
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, true));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, true));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
@@ -188,22 +188,22 @@ contract CosignTest is Base {
         bytes memory data = transferData(alice, 900e6);
         bytes memory sig = envelope(digestFor(address(usdc), 0, data, 0, d, block.chainid), otherKey, pqKey);
         vm.prank(agent);
-        vm.expectRevert(abi.encodeWithSelector(DrawletModule.InvalidCosignature.selector, false));
+        vm.expectRevert(abi.encodeWithSelector(AccuardModule.InvalidCosignature.selector, false));
         module.execute(address(usdc), 0, data, 0, d, sig);
     }
 
     function test_removingPqVerifier_isLoosening() public {
         addPq();
         vm.prank(address(safe));
-        vm.expectRevert(DrawletModule.LooseningMustBeScheduled.selector);
+        vm.expectRevert(AccuardModule.LooseningMustBeScheduled.selector);
         module.setPqVerifier(ISignatureVerifier(address(0)), "");
-        loosen(abi.encodeCall(DrawletModule.setPqVerifier, (ISignatureVerifier(address(0)), bytes(""))));
+        loosen(abi.encodeCall(AccuardModule.setPqVerifier, (ISignatureVerifier(address(0)), bytes(""))));
         assertEq(address(module.pqVerifier().verifier), address(0));
     }
 
     function test_replacingClassicalVerifier_isLoosening() public {
         vm.prank(address(safe));
-        vm.expectRevert(DrawletModule.LooseningMustBeScheduled.selector);
+        vm.expectRevert(AccuardModule.LooseningMustBeScheduled.selector);
         module.setClassicalVerifier(ecdsa, abi.encode(attacker));
     }
 }

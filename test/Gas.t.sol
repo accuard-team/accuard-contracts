@@ -2,7 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Base} from "./utils/Base.t.sol";
-import {DrawletModule} from "../src/DrawletModule.sol";
+import {AccuardModule} from "../src/AccuardModule.sol";
 import {MockRouter} from "./mocks/Mocks.sol";
 import {IAllowanceTransfer} from "permit2/src/interfaces/IAllowanceTransfer.sol";
 
@@ -50,7 +50,7 @@ contract GasTest is Base {
     }
 
     function test_gas_erc20TransferHybrid() public {
-        asSafe(abi.encodeCall(DrawletModule.setPqVerifier, (pq, pqKey)));
+        asSafe(abi.encodeCall(AccuardModule.setPqVerifier, (pq, pqKey)));
         bytes memory data = transferData(alice, 900e6);
         _run(
             "execute: ERC-20 transfer, ECDSA + mock PQ co-sign",

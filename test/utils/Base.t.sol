@@ -7,13 +7,13 @@ import {SafeL2} from "@safe-global/safe-smart-account/SafeL2.sol";
 import {SafeProxyFactory} from "@safe-global/safe-smart-account/proxies/SafeProxyFactory.sol";
 import {Enum} from "@safe-global/safe-smart-account/libraries/Enum.sol";
 
-import {DrawletModule} from "../../src/DrawletModule.sol";
-import {DrawletModuleFactory} from "../../src/DrawletModuleFactory.sol";
+import {AccuardModule} from "../../src/AccuardModule.sol";
+import {AccuardModuleFactory} from "../../src/AccuardModuleFactory.sol";
 import {ECDSAVerifier} from "../../src/verifiers/ECDSAVerifier.sol";
 import {MockERC20, MockRouter, MockPQVerifier} from "../mocks/Mocks.sol";
 
 /// @dev Deploys real Safe v1.5.0 contracts (SafeL2 singleton + SafeProxyFactory), a 1-of-1 Safe owned by a
-///      human key, real Permit2, and a DrawletModule clone enabled on the Safe through owner transactions.
+///      human key, real Permit2, and a AccuardModule clone enabled on the Safe through owner transactions.
 abstract contract Base is Test {
     address internal owner;
     uint256 internal ownerKey;
@@ -26,8 +26,8 @@ abstract contract Base is Test {
     address internal attacker = makeAddr("attacker");
 
     Safe internal safe;
-    DrawletModuleFactory internal moduleFactory;
-    DrawletModule internal module;
+    AccuardModuleFactory internal moduleFactory;
+    AccuardModule internal module;
     ECDSAVerifier internal ecdsa;
     MockPQVerifier internal pq;
     MockERC20 internal usdc;
@@ -52,7 +52,7 @@ abstract contract Base is Test {
         );
         safe = Safe(payable(address(proxyFactory.createProxyWithNonce(address(singleton), init, 0))));
 
-        moduleFactory = new DrawletModuleFactory();
+        moduleFactory = new AccuardModuleFactory();
         ecdsa = new ECDSAVerifier();
         pq = new MockPQVerifier();
         usdc = new MockERC20("USD Coin", "USDC", 6);
@@ -61,8 +61,8 @@ abstract contract Base is Test {
         permit2 = deployCode("Permit2.sol:Permit2");
 
         // The Safe deploys its own module, then enables it: two owner transactions.
-        safeExec(address(moduleFactory), 0, abi.encodeCall(DrawletModuleFactory.deployModule, (defaultParams(), 0)));
-        module = DrawletModule(moduleFactory.predictModule(address(safe), 0));
+        safeExec(address(moduleFactory), 0, abi.encodeCall(AccuardModuleFactory.deployModule, (defaultParams(), 0)));
+        module = AccuardModule(moduleFactory.predictModule(address(safe), 0));
         safeExec(address(safe), 0, abi.encodeWithSignature("enableModule(address)", address(module)));
         assertTrue(safe.isModuleEnabled(address(module)));
 
@@ -73,17 +73,17 @@ abstract contract Base is Test {
 
     // ------------------------------------------------------------------ config
 
-    function nativePolicy() internal pure returns (DrawletModule.TokenPolicy memory) {
-        return DrawletModule.TokenPolicy({
+    function nativePolicy() internal pure returns (AccuardModule.TokenPolicy memory) {
+        return AccuardModule.TokenPolicy({
             maxPerTx: 1 ether, dailyCap: 3 ether, cosignAbove: 0.5 ether, queueAbove: 0.1 ether
         });
     }
 
-    function usdcPolicy() internal pure returns (DrawletModule.TokenPolicy memory) {
-        return DrawletModule.TokenPolicy({maxPerTx: 1_000e6, dailyCap: 3_000e6, cosignAbove: 500e6, queueAbove: 100e6});
+    function usdcPolicy() internal pure returns (AccuardModule.TokenPolicy memory) {
+        return AccuardModule.TokenPolicy({maxPerTx: 1_000e6, dailyCap: 3_000e6, cosignAbove: 500e6, queueAbove: 100e6});
     }
 
-    function defaultParams() internal view returns (DrawletModule.InitParams memory p) {
+    function defaultParams() internal view returns (AccuardModule.InitParams memory p) {
         p.agent = agent;
         p.guardian = guardian;
         p.firewall = firewall;
@@ -95,7 +95,7 @@ abstract contract Base is Test {
         p.queueDelay = 1 days;
         p.allowUnlistedRecipients = true;
         p.tokens = new address[](2);
-        p.policies = new DrawletModule.TokenPolicy[](2);
+        p.policies = new AccuardModule.TokenPolicy[](2);
         p.tokens[0] = address(0);
         p.policies[0] = nativePolicy();
         p.tokens[1] = address(usdc);
@@ -103,9 +103,9 @@ abstract contract Base is Test {
         p.allowlist = new address[](2);
         p.allowlist[0] = alice;
         p.allowlist[1] = address(router);
-        p.calls = new DrawletModule.CallPermission[](2);
-        p.calls[0] = DrawletModule.CallPermission(address(router), MockRouter.poke.selector, 5); // allowed, may carry value
-        p.calls[1] = DrawletModule.CallPermission(address(router), MockRouter.bigSwap.selector, 3);
+        p.calls = new AccuardModule.CallPermission[](2);
+        p.calls[0] = AccuardModule.CallPermission(address(router), MockRouter.poke.selector, 5); // allowed, may carry value
+        p.calls[1] = AccuardModule.CallPermission(address(router), MockRouter.bigSwap.selector, 3);
     }
 
     // ------------------------------------------------------------------ Safe owner actions
@@ -184,7 +184,7 @@ abstract contract Base is Test {
         bytes32 domain = keccak256(
             abi.encode(
                 keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
-                keccak256("DrawletModule"),
+                keccak256("AccuardModule"),
                 keccak256("1"),
                 chainId,
                 address(module)

@@ -2,7 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Base} from "./utils/Base.t.sol";
-import {DrawletModule} from "../src/DrawletModule.sol";
+import {AccuardModule} from "../src/AccuardModule.sol";
 
 /// @notice The rolling 24-hour cap.
 contract WindowTest is Base {
@@ -20,7 +20,7 @@ contract WindowTest is Base {
         assertEq(module.spentInWindow(address(usdc)), 3_000e6);
 
         vm.warp(midnight + 1);
-        vm.expectPartialRevert(DrawletModule.DailyCapExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.DailyCapExceeded.selector);
         exec(address(usdc), 0, transferData(alice, 1e6));
     }
 
@@ -30,7 +30,7 @@ contract WindowTest is Base {
             exec(address(usdc), 0, transferData(alice, 500e6));
         }
         vm.warp(t0 + 24 hours); // still inside: the window is closed at both ends
-        vm.expectPartialRevert(DrawletModule.DailyCapExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.DailyCapExceeded.selector);
         exec(address(usdc), 0, transferData(alice, 1e6));
 
         vm.warp(t0 + 24 hours + 1);
@@ -48,7 +48,7 @@ contract WindowTest is Base {
         vm.warp(t0 + 24 hours + 1); // the first 500 has left the window, the rest has not
         assertEq(module.spentInWindow(address(usdc)), 2_500e6);
         exec(address(usdc), 0, transferData(alice, 500e6));
-        vm.expectPartialRevert(DrawletModule.DailyCapExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.DailyCapExceeded.selector);
         exec(address(usdc), 0, transferData(alice, 1));
     }
 
@@ -56,7 +56,7 @@ contract WindowTest is Base {
         execCosigned(address(usdc), 0, approveData(address(router), 1_000e6 - 1));
         execCosigned(address(usdc), 0, transferData(alice, 1_000e6));
         execCosigned(address(usdc), 0, approveData(address(router), 1_000e6));
-        vm.expectPartialRevert(DrawletModule.DailyCapExceeded.selector);
+        vm.expectPartialRevert(AccuardModule.DailyCapExceeded.selector);
         exec(address(usdc), 0, transferData(alice, 2));
     }
 
@@ -77,7 +77,7 @@ contract WindowTest is Base {
     function testFuzz_maxPerTx(uint256 amount) public {
         amount = bound(amount, 0, 10_000e6);
         if (amount > 1_000e6) {
-            vm.expectPartialRevert(DrawletModule.MaxPerTxExceeded.selector);
+            vm.expectPartialRevert(AccuardModule.MaxPerTxExceeded.selector);
             execCosigned(address(usdc), 0, transferData(alice, amount));
         } else {
             execCosigned(address(usdc), 0, transferData(alice, amount));
@@ -116,9 +116,9 @@ contract WindowTest is Base {
     function testFuzz_cautiousHalvesLimits(uint256 amount) public {
         amount = bound(amount, 1, 1_000e6);
         vm.prank(guardian);
-        module.raiseLockdown(DrawletModule.Level.Cautious);
+        module.raiseLockdown(AccuardModule.Level.Cautious);
         if (amount > 500e6) {
-            vm.expectPartialRevert(DrawletModule.MaxPerTxExceeded.selector);
+            vm.expectPartialRevert(AccuardModule.MaxPerTxExceeded.selector);
             execCosigned(address(usdc), 0, transferData(alice, amount));
         } else {
             execCosigned(address(usdc), 0, transferData(alice, amount));

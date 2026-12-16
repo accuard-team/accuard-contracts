@@ -5,7 +5,7 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {ISignatureVerifier} from "../interfaces/ISignatureVerifier.sol";
 
 /// @title ECDSAVerifier
-/// @notice Scheme 1: ECDSA over secp256k1, the classical half of a Drawlet co-signature.
+/// @notice Scheme 1: ECDSA over secp256k1, the classical half of a Accuard co-signature.
 /// @dev publicKey is abi.encode(address signer) (32 bytes). signature is 65 bytes (r, s, v).
 ///      OpenZeppelin's ECDSA rejects high-s (malleable) signatures and the zero address.
 contract ECDSAVerifier is ISignatureVerifier {
