@@ -2,12 +2,12 @@
 
 **The on-chain guard for Accuard: hard limits an AI agent cannot talk its way past.**
 
-[![CI](https://github.com/accuard/accuard-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/accuard/accuard-contracts/actions/workflows/ci.yml)
+[![CI](https://github.com/accuard-team/accuard-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/accuard-team/accuard-contracts/actions/workflows/ci.yml)
 
 > **Not audited. Do not use with real funds.** This is v0.1: written, tested, and not yet reviewed
 > by anyone outside the team.
 
-[Accuard](https://github.com/accuard/accuard) is a firewall between an AI agent and its
+[Accuard](https://github.com/accuard-team/accuard) is a firewall between an AI agent and its
 wallet on Robinhood Chain. The off-chain firewall reads every transaction the agent wants to
 send, traces where its recipient and amount came from, simulates it, and decides. That is a
 server, and servers get hacked, go down, or have bugs.
@@ -541,7 +541,7 @@ install-libs.sh               pinned libraries
 ## Security
 
 Found a vulnerability? Do not open an issue. Follow the
-[security policy](https://github.com/accuard/.github/blob/main/SECURITY.md).
+[security policy](https://github.com/accuard-team/.github/blob/main/SECURITY.md).
 
 ## Licence
 
