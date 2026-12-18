@@ -5,7 +5,8 @@
 [![CI](https://github.com/accuard-team/accuard-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/accuard-team/accuard-contracts/actions/workflows/ci.yml)
 
 > **Not audited. Do not use with real funds.** This is v0.1: written, tested, and not yet reviewed
-> by anyone outside the team.
+> by anyone outside the team. It has been live on Robinhood Chain mainnet since 2026-12-18
+> ([addresses](#mainnet-deployment)). Being deployed does not make it audited.
 
 [Accuard](https://github.com/accuard-team/accuard) is a firewall between an AI agent and its
 wallet on Robinhood Chain. The off-chain firewall reads every transaction the agent wants to
@@ -21,7 +22,8 @@ agent nor a compromised firewall server can change them quickly:
 - **Two ERC-7710 caveat enforcers** for MetaMask smart accounts (`AccuardLockdownEnforcer`,
   `AccuardCosignEnforcer`), plus the small `LockdownRegistry` they read.
 
-Chain: Robinhood Chain (Arbitrum Nitro L2), mainnet chain ID 4663, testnet 46630.
+Chain: Robinhood Chain (Arbitrum Nitro L2), mainnet chain ID 4663, testnet 46630. The contracts
+are deployed on mainnet only: see [Mainnet deployment](#mainnet-deployment).
 
 ## Threat model
 
@@ -117,6 +119,116 @@ chose a minimal-proxy clone per Safe (`AccuardModuleFactory`, OpenZeppelin `Clon
 - **Bound to the caller.** `deployModule` uses `msg.sender` as the Safe. Nobody can deploy a
   pre-configured module "for" someone else's Safe; the Safe deploys and enables its own in two
   owner transactions (or one, batched with MultiSend).
+
+## Mainnet deployment
+
+The six shared contracts are on Robinhood Chain mainnet. They were deployed on 2026-12-18, before
+any audit. **No Safe has created a module through the factory yet**: the factory had emitted no
+`ModuleDeployed` event when we looked on 2026-12-18.
+
+| What     | Value                                                                            |
+| -------- | -------------------------------------------------------------------------------- |
+| Network  | Robinhood Chain mainnet (Arbitrum Nitro L2)                                      |
+| Chain ID | 4663                                                                             |
+| RPC      | `https://rpc.mainnet.chain.robinhood.com`                                        |
+| Explorer | https://robinhoodchain.blockscout.com                                            |
+| Deployed | 2026-12-18, 16:43 UTC, in five transactions                                      |
+| Sources  | commit `aa3e067`; nothing in `src/` has changed since                            |
+| Script   | `script/DeployMainnet.s.sol`                                                     |
+| Version  | `AccuardModule.VERSION()` returns `"0.1.0"`                                      |
+| Build    | Foundry 1.8.3; solc 0.8.28 and 0.8.23; optimizer on, 200 runs; EVM `cancun`      |
+| Cost     | 7,577,028 gas in total, about 0.00015 of the native gas token at about 0.02 gwei |
+
+| Contract                  | Address                                                                                                                                  | Deploy transaction                                                                                                               | Block     | Gas used         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------- |
+| `AccuardModuleFactory`    | [`0x55F353EAAA0ce8c3348A2Ac49e55BD3FEAC3261B`](https://robinhoodchain.blockscout.com/address/0x55F353EAAA0ce8c3348A2Ac49e55BD3FEAC3261B) | [`0xd8868797…0c7f`](https://robinhoodchain.blockscout.com/tx/0xd8868797cd546f56aa004cc2d832b150ef91d855ceef0624df34d2be0a5d0c7f) | 141269958 | 5,561,312        |
+| `AccuardModule` (logic)   | [`0x2c69420987d894a94e96683eB16Cd5559071917f`](https://robinhoodchain.blockscout.com/address/0x2c69420987d894a94e96683eB16Cd5559071917f) | [`0xd8868797…0c7f`](https://robinhoodchain.blockscout.com/tx/0xd8868797cd546f56aa004cc2d832b150ef91d855ceef0624df34d2be0a5d0c7f) | 141269958 | in the factory's |
+| `ECDSAVerifier`           | [`0xEaB4738Cf7c1a1d0feEa02007452423f58dBaD38`](https://robinhoodchain.blockscout.com/address/0xEaB4738Cf7c1a1d0feEa02007452423f58dBaD38) | [`0xb2513761…349d`](https://robinhoodchain.blockscout.com/tx/0xb2513761845c3c1a0c5629660fff0b97ade53d30ba8965828d3ce568ab6f349d) | 141269980 | 242,064          |
+| `LockdownRegistry`        | [`0x17dc3B96a99B92Ec11CAd3178D292bEaC997b98F`](https://robinhoodchain.blockscout.com/address/0x17dc3B96a99B92Ec11CAd3178D292bEaC997b98F) | [`0x0854a642…7f83`](https://robinhoodchain.blockscout.com/tx/0x0854a642846d425b5dff2a2cb632898b2be1dbfc7e54a75504c910b5e0377f83) | 141270019 | 508,023          |
+| `AccuardLockdownEnforcer` | [`0xEE858F17d2D3953c151eC18Ae8f56ba810078065`](https://robinhoodchain.blockscout.com/address/0xEE858F17d2D3953c151eC18Ae8f56ba810078065) | [`0x44bdcd02…9940`](https://robinhoodchain.blockscout.com/tx/0x44bdcd021d335b22f29dbd4037d8096acec2ab43f2b396603ca10b2f31519940) | 141270057 | 457,877          |
+| `AccuardCosignEnforcer`   | [`0x5D39fABa7Cf65EE54896891605e8F4C0022C9B67`](https://robinhoodchain.blockscout.com/address/0x5D39fABa7Cf65EE54896891605e8F4C0022C9B67) | [`0xefa5da1c…f971`](https://robinhoodchain.blockscout.com/tx/0xefa5da1cf019e3589cc02ff55fd933832f1af0dc8120d545bdda0376a3f7f971) | 141270076 | 807,752          |
+
+The module logic contract is created by the factory's constructor, so it shares the factory's
+transaction. It is locked: it cannot be initialised or used directly. Each Safe gets its own
+45-byte clone of it from the factory.
+
+None of the six has an owner, an admin key or an upgrade path of its own, and the deployer has no
+role in them. A module clone answers only to its Safe. That also means a fix cannot be patched in:
+it needs a new factory and new modules at new addresses, and this table will change.
+
+### What was checked on mainnet
+
+All of this was read from the RPC above on 2026-12-18. It is our own check, not an audit.
+
+- **The code is the code in this repository.** All six addresses hold code, and
+  `factory.implementation()` returns the logic address in the table. The runtime bytecode on chain
+  was compared with a local build: `LockdownRegistry` and both enforcers are identical byte for
+  byte. The factory, the module logic and `ECDSAVerifier` differ only in the compiler's metadata
+  hash at the very end, plus the addresses the constructors fill in.
+- **Cancun opcodes work.** The module needs `TSTORE`/`TLOAD` (EIP-1153) and may use `MCOPY`. An
+  `eth_call` probe ran both on mainnet. `ArbSys.arbOSVersion()` returns 116, which is ArbOS 61
+  (Nitro reports the version plus 55).
+- **The contracts the guard works with are there**, at their usual addresses:
+
+  | Contract                                  | Address on Robinhood Chain mainnet           | What we saw                                                      |
+  | ----------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+  | Safe 1.5.0 `Safe`                         | `0xFf51A5898e281Db6DfC7855790607438dF2ca44b` | `VERSION()` returns `"1.5.0"`                                    |
+  | Safe 1.5.0 `SafeL2`                       | `0xEdd160fEBBD92E350D4D398fb636302fccd67C7e` | `VERSION()` returns `"1.5.0"`                                    |
+  | Safe 1.5.0 `SafeProxyFactory`             | `0x14F2982D601c9458F93bd70B218933A6f8165e7b` | has code                                                         |
+  | Safe 1.5.0 `MultiSend`                    | `0x218543288004CD07832472D464648173c77D7eB7` | has code                                                         |
+  | Safe 1.5.0 `MultiSendCallOnly`            | `0xA83c336B20401Af773B6219BA5027174338D1836` | has code                                                         |
+  | Safe 1.5.0 `CompatibilityFallbackHandler` | `0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4` | has code                                                         |
+  | Safe 1.4.1 `Safe`                         | `0x41675C099F32341bf84BFc5382aF534df5C7461a` | `VERSION()` returns `"1.4.1"`                                    |
+  | Safe 1.4.1 `SafeL2`                       | `0x29fcB43b46531BcA003ddC8FCB67FFE91900C762` | `VERSION()` returns `"1.4.1"`                                    |
+  | Safe 1.4.1 `SafeProxyFactory`             | `0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67` | has code                                                         |
+  | Uniswap Permit2                           | `0x000000000022D473030F116dDEE9F6B43aC78BA3` | has code, answers `DOMAIN_SEPARATOR()`                           |
+  | MetaMask `DelegationManager`              | `0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3` | `NAME()` and `VERSION()` return `"DelegationManager"`, `"1.3.0"` |
+
+  We checked that code exists and, where shown, what it reports. We did not compare that code
+  with the upstream releases. Our tests run against Safe 1.5.0; the module only needs
+  `execTransactionFromModuleReturnData`, which Safe 1.4.1 also has, but no test runs against
+  1.4.1.
+
+### Not done yet
+
+- **No audit.** There is an [internal review](docs/internal-review-2026-12-18.md) of the deployed
+  code. It is not an independent audit.
+- **Source code is not verified on the explorer.** Blockscout shows the six contracts as
+  unverified. Until that is done, use the check below.
+- **No module has been created or used on mainnet.** The opt-in fork test runs against Robinhood
+  Chain Testnet, not mainnet.
+- **Nothing is deployed on testnet.** Mainnet went first.
+
+### Check it yourself
+
+```bash
+RPC=https://rpc.mainnet.chain.robinhood.com
+FACTORY=0x55F353EAAA0ce8c3348A2Ac49e55BD3FEAC3261B
+
+cast chain-id --rpc-url $RPC                                      # 4663
+cast call $FACTORY "implementation()(address)" --rpc-url $RPC     # 0x2c69...917f
+cast call 0x2c69420987d894a94e96683eB16Cd5559071917f "VERSION()(string)" --rpc-url $RPC   # "0.1.0"
+
+# Compare the code on chain with your own build of commit aa3e067
+git checkout aa3e067 && ./install-libs.sh && forge build
+cast code 0x17dc3B96a99B92Ec11CAd3178D292bEaC997b98F --rpc-url $RPC
+forge inspect LockdownRegistry deployedBytecode
+```
+
+### Using the mainnet contracts
+
+A Safe on chain 4663 follows [Quick start](#quick-start) with the addresses above:
+
+1. The Safe calls `deployModule(params, salt)` on the factory at
+   `0x55F353EAAA0ce8c3348A2Ac49e55BD3FEAC3261B`. In `params`, `classicalVerifier` is the
+   `ECDSAVerifier` at `0xEaB4738Cf7c1a1d0feEa02007452423f58dBaD38`, and `permit2` is the Permit2
+   address above, or `address(0)` to close every Permit2 path.
+2. The Safe calls its own `enableModule` with the address `predictModule(safe, salt)` returns.
+
+MetaMask smart accounts use `LockdownRegistry` and the two enforcers directly; nothing is deployed
+per account.
+
+The contracts are not audited. Do not put real funds behind them.
 
 ## The rules
 
@@ -445,31 +557,24 @@ The mock PQ row measures the hybrid plumbing only. A real ML-DSA verifier would 
 - A dry run against the testnet RPC (simulation, no broadcast) completed on 2026-12-15 with an
   estimated 9.5M gas for all six contracts.
 - `script/DeployMainnet.s.sol` is the same script for Robinhood Chain mainnet. It refuses any chain
-  ID but 4663.
-- Deployed to Robinhood Chain mainnet (chain ID 4663) on 2026-12-18, before any audit. The
-  deployer has no owner or admin role in any of these contracts. Nothing has been deployed to
-  testnet.
+  ID but 4663 and also writes no address files. It ran with `--broadcast` on 2026-12-18; the
+  result is under [Mainnet deployment](#mainnet-deployment). Dry run without `--broadcast`:
 
-  | Contract                  | Address                                      |
-  | ------------------------- | -------------------------------------------- |
-  | `AccuardModuleFactory`    | `0x55F353EAAA0ce8c3348A2Ac49e55BD3FEAC3261B` |
-  | `AccuardModule` (logic)   | `0x2c69420987d894a94e96683eB16Cd5559071917f` |
-  | `ECDSAVerifier`           | `0xEaB4738Cf7c1a1d0feEa02007452423f58dBaD38` |
-  | `LockdownRegistry`        | `0x17dc3B96a99B92Ec11CAd3178D292bEaC997b98F` |
-  | `AccuardLockdownEnforcer` | `0xEE858F17d2D3953c151eC18Ae8f56ba810078065` |
-  | `AccuardCosignEnforcer`   | `0x5D39fABa7Cf65EE54896891605e8F4C0022C9B67` |
+  ```bash
+  forge script script/DeployMainnet.s.sol --rpc-url https://rpc.mainnet.chain.robinhood.com
+  ```
 
-  Explorer: https://robinhoodchain.blockscout.com. These contracts are still not audited.
+- The mainnet deployment used 7,577,028 gas for all six contracts, against the 9.5M estimated by
+  the testnet dry run.
 - The module uses transient storage (`TSTORE`/`TLOAD`, EIP-1153) for its reentrancy lock and the
-  apply-change flag, and `MCOPY` may be emitted for EVM cancun. As far as we know, Arbitrum Nitro
-  supports Cancun opcodes from ArbOS 20 ("Atlas"). We have not checked which ArbOS version
-  Robinhood Chain runs; the fork test runs in Foundry's EVM, so it does not prove this. Check
-  before deploying.
+  apply-change flag, and `MCOPY` may be emitted for EVM cancun. Robinhood Chain mainnet runs both
+  (checked on 2026-12-18, ArbOS 61). Testnet was not checked.
 - Permit2's canonical address (`0x000000000022D473030F116dDEE9F6B43aC78BA3`) is set per module,
-  not hard-coded. We have not checked whether Permit2 is deployed on Robinhood Chain. With
-  `permit2 = address(0)` every Permit2 path is closed.
-- Safe v1.5.0 singleton and factory addresses on Robinhood Chain were not checked either. Use the
-  official deployments if they exist; the module only needs `execTransactionFromModuleReturnData`.
+  not hard-coded. Permit2 is deployed there on mainnet. With `permit2 = address(0)` every Permit2
+  path is closed.
+- Safe v1.5.0 and v1.4.1 are deployed on mainnet at their canonical addresses, listed under
+  [Mainnet deployment](#mainnet-deployment). The module only needs
+  `execTransactionFromModuleReturnData`.
 - The module implementation is 22,954 bytes (limit 24,576). A clone is 45 bytes.
 
 ## Known limits
@@ -546,7 +651,9 @@ An internal review of the deployed code is in
 | Full ERC-7710 integration test             | Redeem through `DelegationManager` with a real DeleGator account                               |
 | Delayed lowering in `LockdownRegistry`     | Match the module                                                                               |
 | Dollar-denominated limits                  | Needs a price feed; per-token limits stay as the hard floor                                     |
-| Testnet deployment                         | After the ArbOS, Permit2 and Safe address checks above                                         |
+| Verify the sources on the explorer         | The mainnet contracts show as unverified on Blockscout                                         |
+| First module on mainnet                    | A test Safe creates a module and pays through it; nothing has used the deployed factory yet    |
+| Testnet deployment                         | Mainnet went first; a testnet copy lets integrations test without real gas                    |
 
 ## Repository layout
 
@@ -561,6 +668,7 @@ test/                         Foundry tests; utils/Base.t.sol deploys real Safe 
 script/DeployTestnet.s.sol    testnet only (chain ID 46630)
 script/DeployMainnet.s.sol    mainnet only (chain ID 4663)
 snapshots/GasTest.json        gas per execute path
+docs/                         internal review of the code deployed to mainnet
 install-libs.sh               pinned libraries
 ```
 
