@@ -444,8 +444,22 @@ The mock PQ row measures the hybrid plumbing only. A real ML-DSA verifier would 
 
 - A dry run against the testnet RPC (simulation, no broadcast) completed on 2026-12-15 with an
   estimated 9.5M gas for all six contracts.
-- Nothing has been deployed by this repository, to testnet or mainnet. There is no mainnet
-  script, and there should not be one before an audit.
+- `script/DeployMainnet.s.sol` is the same script for Robinhood Chain mainnet. It refuses any chain
+  ID but 4663.
+- Deployed to Robinhood Chain mainnet (chain ID 4663) on 2026-12-18, before any audit. The
+  deployer has no owner or admin role in any of these contracts. Nothing has been deployed to
+  testnet.
+
+  | Contract                  | Address                                      |
+  | ------------------------- | -------------------------------------------- |
+  | `AccuardModuleFactory`    | `0x55F353EAAA0ce8c3348A2Ac49e55BD3FEAC3261B` |
+  | `AccuardModule` (logic)   | `0x2c69420987d894a94e96683eB16Cd5559071917f` |
+  | `ECDSAVerifier`           | `0xEaB4738Cf7c1a1d0feEa02007452423f58dBaD38` |
+  | `LockdownRegistry`        | `0x17dc3B96a99B92Ec11CAd3178D292bEaC997b98F` |
+  | `AccuardLockdownEnforcer` | `0xEE858F17d2D3953c151eC18Ae8f56ba810078065` |
+  | `AccuardCosignEnforcer`   | `0x5D39fABa7Cf65EE54896891605e8F4C0022C9B67` |
+
+  Explorer: https://robinhoodchain.blockscout.com. These contracts are still not audited.
 - The module uses transient storage (`TSTORE`/`TLOAD`, EIP-1153) for its reentrancy lock and the
   apply-change flag, and `MCOPY` may be emitted for EVM cancun. As far as we know, Arbitrum Nitro
   supports Cancun opcodes from ArbOS 20 ("Atlas"). We have not checked which ArbOS version
@@ -534,6 +548,7 @@ src/
   enforcers/                  ERC-7710 caveat enforcers and LockdownRegistry (solc 0.8.23)
 test/                         Foundry tests; utils/Base.t.sol deploys real Safe and Permit2
 script/DeployTestnet.s.sol    testnet only (chain ID 46630)
+script/DeployMainnet.s.sol    mainnet only (chain ID 4663)
 snapshots/GasTest.json        gas per execute path
 install-libs.sh               pinned libraries
 ```
