@@ -134,8 +134,8 @@ whose `maxPerTx` or `dailyCap` is zero is not configured, and nothing moves it.
 | Rolling cap   | The sum over the trailing 24 hours may not pass `dailyCap`. A spend at time t counts while `now - t <= 24h`, so any closed 24-hour interval holds at most one cap. There is no midnight reset to exploit.          |
 | Approvals     | `approve`, `increaseAllowance` and Permit2 `approve` count against `maxPerTx` and the cap, like a transfer. Whatever a spender later pulls was already paid for.                                                    |
 | Unlimited     | Any approval of 2^128 or more is refused (`type(uint256).max`, Permit2's `type(uint160).max`). `setApprovalForAll` is refused on every target and can never be permitted.                                           |
-| Revocations   | `approve(spender, 0)` is always allowed (except in Frozen) and takes no cap.                                                                                                                                      |
-| Allowance build-up | `increaseAllowance` adds to what is already there, so the module reads the current allowance and refuses the call if the result would pass `maxPerTx` or reach 2^128. Unused allowances cannot pile up over several days. |
+| Revocations   | `approve(spender, 0)` on a configured token is always allowed (except in Frozen) and takes no cap.                                                                                                                                      |
+| Allowance build-up | `increaseAllowance` adds to what is already there, so the module reads the current allowance and refuses the call if the result would pass `maxPerTx` or reach 2^128. An unused allowance to one spender cannot pile up over several days (several spenders can: see Known limits). |
 
 The window is a queue of spend records per token with a running total. Each call removes up to
 32 expired records (`MAX_PRUNE`); anything left over is still counted, so the cap can read high
@@ -476,6 +476,9 @@ The mock PQ row measures the hybrid plumbing only. A real ML-DSA verifier would 
 
 Honest list, most important first.
 
+An internal review of the deployed code is in
+[docs/internal-review-2026-12-18.md](docs/internal-review-2026-12-18.md). It is not an independent audit.
+
 - **Not audited.** Do not use with real funds.
 - **The Safe owners are the root of trust.** They can disable the module, add owners or drain
   the Safe without the module. Removing or disabling the module is a Safe action no module can
@@ -502,6 +505,14 @@ Honest list, most important first.
 - **Each allowlisted spender can hold up to `maxPerTx`.** An allowance is checked when granted
   (and `increaseAllowance` against the result), but several allowlisted spenders each holding
   an unused allowance add up. Keep the spender list short.
+- **Lockdown does not reach allowances already granted.** An ERC-20 or Permit2 allowance the
+  agent granted earlier stays usable by the spender in Restricted and Frozen, after the spender
+  leaves the allowlist, and after the token's policy is removed. Revoke them from the Safe in an
+  incident. Once a token's policy is removed, the agent can no longer revoke for it.
+- **One allowlist for recipients and spenders.** An address allowlisted to be paid can also be
+  given an approval, and an allowlisted router can be paid directly.
+- **Roles are not checked against each other.** The module accepts the same address as agent
+  and firewall; the agent could then send the heartbeat itself. Use separate keys.
 - **`transferFrom` from another address** that approved the Safe is treated as a spend of the
   Safe's cap and checked as a payment to the recipient. The module does not check `from`.
 - **Fee-on-transfer and rebasing tokens** are counted by the amount in the calldata, not by
