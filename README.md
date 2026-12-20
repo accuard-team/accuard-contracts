@@ -100,7 +100,7 @@ One call, step by step:
 | `LockdownRegistry`        | 0.8.23   | Lockdown level, guardian, firewall and heartbeat per MetaMask smart account                                    |
 | `AccuardLockdownEnforcer` | 0.8.23   | ERC-7710 caveat: the delegation works only while the delegator's level is at or below a limit                  |
 | `AccuardCosignEnforcer`   | 0.8.23   | ERC-7710 caveat: executions above a threshold need the firewall's EIP-712 co-signature in the caveat args      |
-| `AccuardAgentRegistry`    | 0.8.28   | A public list of agents kept by wallets that hold ACRD. Not deployed yet: see [Agent registry](#agent-registry) |
+| `AccuardAgentRegistry`    | 0.8.28   | A public list of agents kept by wallets that hold ACRD. On mainnet: see [Agent registry](#agent-registry)      |
 
 The enforcers use solc 0.8.23 because MetaMask's delegation framework pins it. `foundry.toml`
 sets `auto_detect_solc = true` so each file builds with its own pragma.
@@ -481,8 +481,27 @@ number for both native value and token amounts.
 the guard above: the module and the enforcers never read the token, and holding ACRD changes
 nothing about what they allow.
 
-> **Not deployed yet, and not audited.** The contract, its tests and its deploy script are in
-> this repository. No address exists until someone runs the script with `--broadcast`.
+> **On mainnet, and not audited.** Deployed on 2026-12-20. Nobody has listed an agent in it yet.
+
+| What               | Value                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Address            | [`0x7D349B89687c6C7e383122f7f2557350cD9bC0F9`](https://robinhoodchain.blockscout.com/address/0x7D349B89687c6C7e383122f7f2557350cD9bC0F9) |
+| Deploy transaction | [`0x2035ea85…3141`](https://robinhoodchain.blockscout.com/tx/0x2035ea85ce21de0a10b4f921f181e9b9c598f3af3e1d64ed07322bdd68823141)         |
+| Block, time        | 142701718, 2026-12-20 15:56 UTC                                                                                                          |
+| Gas used           | 823,658                                                                                                                                  |
+| Sources            | commit `9506b39`, `script/DeployAgentRegistry.s.sol`; verified on Sourcify                                                               |
+| `token()`          | `0x11a467d7e1a7d101aD25e42ca92239DC1878d01a` (ACRD)                                                                                      |
+| `minBalance()`     | `10000000000000000000000` (10,000 ACRD)                                                                                                  |
+
+Check it yourself:
+
+```bash
+RPC=https://rpc.mainnet.chain.robinhood.com
+REGISTRY=0x7D349B89687c6C7e383122f7f2557350cD9bC0F9
+cast call $REGISTRY "token()(address)" --rpc-url $RPC          # the ACRD token
+cast call $REGISTRY "minBalance()(uint256)" --rpc-url $RPC     # 10000000000000000000000
+cast call $REGISTRY "holds(address)(bool)" <wallet> --rpc-url $RPC
+```
 
 A wallet that holds at least 10,000 ACRD
 ([`0x11a467d7e1a7d101aD25e42ca92239DC1878d01a`](https://robinhoodchain.blockscout.com/token/0x11a467d7e1a7d101ad25e42ca92239dc1878d01a)
@@ -511,7 +530,8 @@ What it promises, and what it does not:
   and being listed says nothing about whether an agent is safe. Listings are kept per owner, so
   listing someone else's agent takes nothing from its real owner.
 
-Deploy (mainnet only; the script refuses any other chain and any token that is not ACRD):
+How it was deployed (mainnet only; the script refuses any other chain and any token that is not
+ACRD):
 
 ```bash
 forge script script/DeployAgentRegistry.s.sol --rpc-url https://rpc.mainnet.chain.robinhood.com \
@@ -701,7 +721,6 @@ An internal review of the deployed code is in
 | Delayed lowering in `LockdownRegistry`     | Match the module                                                                               |
 | Dollar-denominated limits                  | Needs a price feed; per-token limits stay as the hard floor                                     |
 | First module on mainnet                    | A test Safe creates a module and pays through it; nothing has used the deployed factory yet    |
-| Deploy the agent registry                  | `AccuardAgentRegistry` is written and tested, and reads ACRD on chain; it has no address yet   |
 | Testnet deployment                         | Mainnet went first; a testnet copy lets integrations test without real gas                    |
 
 ## Repository layout
@@ -710,14 +729,14 @@ An internal review of the deployed code is in
 src/
   AccuardModule.sol           the Safe module
   AccuardModuleFactory.sol    one clone per Safe
-  AccuardAgentRegistry.sol    agents listed by wallets that hold ACRD (not deployed)
+  AccuardAgentRegistry.sol    agents listed by wallets that hold ACRD
   interfaces/                 ISafe, ISignatureVerifier, ILockdownRegistry
   verifiers/ECDSAVerifier.sol scheme 1
   enforcers/                  ERC-7710 caveat enforcers and LockdownRegistry (solc 0.8.23)
 test/                         Foundry tests; utils/Base.t.sol deploys real Safe and Permit2
 script/DeployTestnet.s.sol    testnet only (chain ID 46630)
 script/DeployMainnet.s.sol    mainnet only (chain ID 4663)
-script/DeployAgentRegistry.s.sol  the agent registry, mainnet only; not run yet
+script/DeployAgentRegistry.s.sol  the agent registry, mainnet only
 snapshots/GasTest.json        gas per execute path
 docs/                         internal review of the code deployed to mainnet
 install-libs.sh               pinned libraries
