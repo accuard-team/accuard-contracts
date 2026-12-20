@@ -194,8 +194,11 @@ All of this was read from the RPC above on 2026-12-18. It is our own check, not 
 
 - **No audit.** There is an [internal review](docs/internal-review-2026-12-18.md) of the deployed
   code. It is not an independent audit.
-- **Source code is not verified on the explorer.** Blockscout shows the six contracts as
-  unverified. Until that is done, use the check below.
+- **Source code is verified on Sourcify, not yet checked on the explorer.** All six contracts
+  were verified on [Sourcify](https://sourcify.dev) on 2026-12-20: the runtime and creation code
+  match a build of commit `aa3e067`, with a different metadata hash. Look one up at
+  `https://repo.sourcify.dev/4663/<address>`. Blockscout reads Sourcify, but we have not confirmed
+  that its pages show the sources yet. The check below works either way.
 - **No module has been created or used on mainnet.** The opt-in fork test runs against Robinhood
   Chain Testnet, not mainnet.
 - **Nothing is deployed on testnet.** Mainnet went first.
@@ -697,7 +700,7 @@ An internal review of the deployed code is in
 | Full ERC-7710 integration test             | Redeem through `DelegationManager` with a real DeleGator account                               |
 | Delayed lowering in `LockdownRegistry`     | Match the module                                                                               |
 | Dollar-denominated limits                  | Needs a price feed; per-token limits stay as the hard floor                                     |
-| Verify the sources on the explorer         | The mainnet contracts show as unverified on Blockscout                                         |
+| Confirm the sources show on the explorer   | Verified on Sourcify on 2026-12-20; Blockscout's own pages have not been checked               |
 | First module on mainnet                    | A test Safe creates a module and pays through it; nothing has used the deployed factory yet    |
 | Deploy the agent registry                  | `AccuardAgentRegistry` is written and tested, and reads ACRD on chain; it has no address yet   |
 | Testnet deployment                         | Mainnet went first; a testnet copy lets integrations test without real gas                    |
