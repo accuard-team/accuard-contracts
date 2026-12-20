@@ -100,6 +100,7 @@ One call, step by step:
 | `LockdownRegistry`        | 0.8.23   | Lockdown level, guardian, firewall and heartbeat per MetaMask smart account                                    |
 | `AccuardLockdownEnforcer` | 0.8.23   | ERC-7710 caveat: the delegation works only while the delegator's level is at or below a limit                  |
 | `AccuardCosignEnforcer`   | 0.8.23   | ERC-7710 caveat: executions above a threshold need the firewall's EIP-712 co-signature in the caveat args      |
+| `AccuardAgentRegistry`    | 0.8.28   | A public list of agents kept by wallets that hold ACRD. Not deployed yet: see [Agent registry](#agent-registry) |
 
 The enforcers use solc 0.8.23 because MetaMask's delegation framework pins it. `foundry.toml`
 sets `auto_detect_solc = true` so each file builds with its own pragma.
@@ -471,6 +472,51 @@ us: `ERC20TransferAmountEnforcer`, `ERC20PeriodTransferEnforcer`,
 with `AllowedTargetsEnforcer` on one token per delegation, because its threshold is a single
 number for both native value and token amounts.
 
+## Agent registry
+
+`AccuardAgentRegistry` is where the Accuard token, ACRD, is read on chain. It is separate from
+the guard above: the module and the enforcers never read the token, and holding ACRD changes
+nothing about what they allow.
+
+> **Not deployed yet, and not audited.** The contract, its tests and its deploy script are in
+> this repository. No address exists until someone runs the script with `--broadcast`.
+
+A wallet that holds at least 10,000 ACRD
+([`0x11a467d7e1a7d101aD25e42ca92239DC1878d01a`](https://robinhoodchain.blockscout.com/token/0x11a467d7e1a7d101ad25e42ca92239dc1878d01a)
+on Robinhood Chain mainnet) may list up to five agent addresses, each with a short URI.
+
+| Call                                | Who                          | What it does                                                          |
+| ----------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| `list(agent, uri)`                  | A wallet holding the minimum | Lists `agent` under the caller. At most 5 per wallet, URI up to 256 B |
+| `update(agent, uri)`                | The same, still holding      | Changes the URI of the caller's own listing                           |
+| `unlist(agent)`                     | The listing's owner, always  | Removes the caller's own listing, whatever the caller holds           |
+| `isListed(owner, agent)`            | Anyone (view)                | True when the listing exists **and** the owner holds enough right now |
+| `holds(owner)`                      | Anyone (view)                | True when `token.balanceOf(owner) >= minBalance`                      |
+| `listing(owner, agent)`, `agentsOf` | Anyone (view)                | What an owner wrote, whether or not it still counts                   |
+
+What it promises, and what it does not:
+
+- **Nothing is paid, staked or locked.** The registry never holds a token and asks for no
+  approval. Listing costs gas only.
+- **A listing follows the balance.** `isListed` reads `balanceOf` on every call. A listing lapses
+  the moment its owner holds too little and counts again when they hold enough.
+- **Borrowed tokens do not last.** A wallet that borrows ACRD for one transaction can write a
+  listing, but `isListed` is false as soon as the tokens are gone.
+- **Nobody runs it.** No owner, no admin, no upgrade path. The token and the minimum are fixed at
+  deployment (`token`, `minBalance`), so anyone can read them from the explorer.
+- **A listing is the owner's statement, not a review.** The registry does not inspect an agent,
+  and being listed says nothing about whether an agent is safe. Listings are kept per owner, so
+  listing someone else's agent takes nothing from its real owner.
+
+Deploy (mainnet only; the script refuses any other chain and any token that is not ACRD):
+
+```bash
+forge script script/DeployAgentRegistry.s.sol --rpc-url https://rpc.mainnet.chain.robinhood.com \
+  --account <keystore-name> --broadcast
+````
+
+Without `--broadcast` it is a dry run. The tests are in `test/AgentRegistry.t.sol`.
+
 ## Quick start
 
 Requirements: [Foundry](https://getfoundry.sh) 1.8.3.
@@ -653,6 +699,7 @@ An internal review of the deployed code is in
 | Dollar-denominated limits                  | Needs a price feed; per-token limits stay as the hard floor                                     |
 | Verify the sources on the explorer         | The mainnet contracts show as unverified on Blockscout                                         |
 | First module on mainnet                    | A test Safe creates a module and pays through it; nothing has used the deployed factory yet    |
+| Deploy the agent registry                  | `AccuardAgentRegistry` is written and tested, and reads ACRD on chain; it has no address yet   |
 | Testnet deployment                         | Mainnet went first; a testnet copy lets integrations test without real gas                    |
 
 ## Repository layout
@@ -661,12 +708,14 @@ An internal review of the deployed code is in
 src/
   AccuardModule.sol           the Safe module
   AccuardModuleFactory.sol    one clone per Safe
+  AccuardAgentRegistry.sol    agents listed by wallets that hold ACRD (not deployed)
   interfaces/                 ISafe, ISignatureVerifier, ILockdownRegistry
   verifiers/ECDSAVerifier.sol scheme 1
   enforcers/                  ERC-7710 caveat enforcers and LockdownRegistry (solc 0.8.23)
 test/                         Foundry tests; utils/Base.t.sol deploys real Safe and Permit2
 script/DeployTestnet.s.sol    testnet only (chain ID 46630)
 script/DeployMainnet.s.sol    mainnet only (chain ID 4663)
+script/DeployAgentRegistry.s.sol  the agent registry, mainnet only; not run yet
 snapshots/GasTest.json        gas per execute path
 docs/                         internal review of the code deployed to mainnet
 install-libs.sh               pinned libraries
